@@ -6,6 +6,11 @@ var _engine_player: AudioStreamPlayer
 var _skid_player: AudioStreamPlayer
 var _impact_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
+var _music_player: AudioStreamPlayer
+var _music_tracks: Dictionary = {}
+var _current_music_key: String = ""
+var _music_vol: float = 0.8
+var _music_muted: bool = false
 
 func _ready() -> void:
 	_is_headless = (DisplayServer.get_name() == "headless") or (AudioServer.get_driver_name() == "Dummy")
@@ -22,6 +27,59 @@ func _ready() -> void:
 	_sfx_player = AudioStreamPlayer.new()
 	_sfx_player.volume_db = -10.0
 	add_child(_sfx_player)
+
+	_setup_music()
+
+func _setup_music() -> void:
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "MusicPlayer"
+	add_child(_music_player)
+	_apply_music_volume()
+	var paths := {
+		"lobby": "res://audio/music_lobby.wav",
+		"race": "res://audio/music_race.wav",
+		"shop": "res://audio/music_shop.wav"
+	}
+	for k in paths.keys():
+		if ResourceLoader.exists(paths[k]):
+			var st = load(paths[k])
+			if st is AudioStreamWAV:
+				st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				st.loop_begin = 0
+				st.loop_end = st.data.size() / 2
+			_music_tracks[k] = st
+
+func play_music(track_key: String) -> void:
+	if _is_headless or not _music_player:
+		return
+	if track_key == "none" or track_key.is_empty():
+		_current_music_key = ""
+		_music_player.stop()
+		return
+	if _current_music_key == track_key and _music_player.playing:
+		return
+	var st = _music_tracks.get(track_key)
+	if st == null:
+		return
+	_current_music_key = track_key
+	_music_player.stream = st
+	_music_player.play()
+
+func set_music_volume(linear: float) -> void:
+	_music_vol = clampf(linear, 0.0, 1.0)
+	_apply_music_volume()
+
+func set_music_muted(muted: bool) -> void:
+	_music_muted = muted
+	_apply_music_volume()
+
+func _apply_music_volume() -> void:
+	if not _music_player:
+		return
+	if _music_muted or _music_vol <= 0.01:
+		_music_player.volume_db = -80.0
+	else:
+		_music_player.volume_db = linear_to_db(_music_vol) - 10.0
 
 func _make_loop_player(path: String, vol_db: float) -> AudioStreamPlayer:
 	var p = AudioStreamPlayer.new()

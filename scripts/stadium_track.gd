@@ -74,6 +74,19 @@ func _build_ground_plane() -> void:
 	body.add_child(col)
 	add_child(body)
 
+	# Durchgehender Stadion-Rasen unterhalb der GridMap, damit Baum-/Zelt-Tiles nicht als Rechtecke schweben
+	var grass = MeshInstance3D.new()
+	grass.name = "StadiumGroundVisual"
+	var pmesh = PlaneMesh.new()
+	pmesh.size = Vector2(320.0, 320.0)
+	grass.mesh = pmesh
+	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, -0.02, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
+	var gmat = StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.35, 0.52, 0.26)
+	gmat.roughness = 0.95
+	grass.material_override = gmat
+	add_child(grass)
+
 func _build_grid_map(rows: Array) -> void:
 	grid_map = GridMap.new()
 	grid_map.name = "TrackGridMap"

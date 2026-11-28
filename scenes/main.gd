@@ -159,6 +159,7 @@ func _setup_couch_ui() -> void:
 	ui_shell = CouchMenuShell.new("SUPER OFF ROAD 3D", "Kenney 2.5D Stadium Dirt Racing")
 	ui_canvas.add_child(ui_shell)
 	ui_shell.start_requested.connect(_on_start_requested)
+	ui_shell.music_volume_changed.connect(func(v: float): if sound_manager: sound_manager.set_music_volume(v))
 
 	# --- PLAYERS PAGE ---
 	var p_row := HBoxContainer.new()
@@ -256,6 +257,8 @@ func _setup_couch_ui() -> void:
 		get_tree().paused = false
 		_enter_lobby()
 	)
+	ui_pause_overlay.music_volume_changed.connect(func(v: float): if sound_manager: sound_manager.set_music_volume(v))
+	ui_pause_overlay.music_toggled.connect(func(m: bool): if sound_manager: sound_manager.set_music_muted(m))
 
 	ui_match_over_overlay = CouchMatchOverOverlay.new()
 	ui_canvas.add_child(ui_match_over_overlay)
@@ -371,6 +374,8 @@ func _enter_lobby() -> void:
 	current_phase = GamePhase.LOBBY
 	if speed_shop and is_instance_valid(speed_shop):
 		speed_shop.queue_free()
+	if sound_manager:
+		sound_manager.play_music("shop")
 		speed_shop = null
 	if ui_match_over_overlay:
 		ui_match_over_overlay.visible = false
@@ -383,6 +388,7 @@ func _enter_lobby() -> void:
 		t.is_race_frozen = true
 	if sound_manager:
 		sound_manager.update_engine_and_skid(0.0, false, false)
+		sound_manager.play_music("lobby")
 
 func _on_start_requested() -> void:
 	var active := _get_active_trucks()
@@ -437,6 +443,8 @@ func _start_race() -> void:
 		ui_touch_overlay.set_gameplay_active(true)
 	if hud:
 		hud.show_banner("RACE %d/%d — %s" % [current_gp_race, grand_prix_races, track.arena_name], 1.8, Color(1.0, 0.9, 0.25))
+	if sound_manager:
+		sound_manager.play_music("race")
 
 func _process(delta: float) -> void:
 	if _cam_trauma > 0.0 and camera:
@@ -552,6 +560,8 @@ func _open_speed_shop() -> void:
 
 	if speed_shop and is_instance_valid(speed_shop):
 		speed_shop.queue_free()
+	if sound_manager:
+		sound_manager.play_music("shop")
 	speed_shop = OffroadSpeedShop.new()
 	speed_shop.name = "SpeedShop"
 	add_child(speed_shop)
