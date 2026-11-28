@@ -13,7 +13,7 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 
 [autoload]
 
-MultiplayerInput="*res://packages/godot-multiplayer-input/addons/multiplayer_input/multiplayer_input_manager.gd"
+MultiplayerInput="*res://addons/multiplayer_input/multiplayer_input_manager.gd"
 
 [display]
 

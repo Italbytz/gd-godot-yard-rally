@@ -328,18 +328,12 @@ func _read_player_input() -> Vector3:
 
 	if control_type >= ControlType.GAMEPAD_0 and control_type <= ControlType.GAMEPAD_3:
 		var dev := int(control_type) - int(ControlType.GAMEPAD_0)
-		var joy_x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
-		if absf(joy_x) >= 0.2:
-			steer = clampf(joy_x, -1.0, 1.0)
-		else:
-			if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT): steer += 1.0
-			if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT): steer -= 1.0
-
-		if Input.is_joy_button_pressed(dev, JOY_BUTTON_A) or Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT) > 0.25:
+		steer = PlayerInputSlot.get_move_for_device(PlayerInputSlot.DeviceType.JOYPAD, dev).x
+		if PlayerInputSlot.is_action_for_device(PlayerInputSlot.DeviceType.JOYPAD, dev, "gas"):
 			throttle += 1.0
-		if Input.is_joy_button_pressed(dev, JOY_BUTTON_X) or Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT) > 0.25:
+		if PlayerInputSlot.is_action_for_device(PlayerInputSlot.DeviceType.JOYPAD, dev, "brake"):
 			throttle -= 1.0
-		if Input.is_joy_button_pressed(dev, JOY_BUTTON_B):
+		if PlayerInputSlot.is_action_for_device(PlayerInputSlot.DeviceType.JOYPAD, dev, "nitro"):
 			nitro = 1.0
 		return Vector3(throttle, steer, nitro)
 
