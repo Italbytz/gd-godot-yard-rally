@@ -156,7 +156,9 @@ func _setup_couch_ui() -> void:
 
 	couch_lb = ArcadeLeaderboard.new("super_offroad")
 
-	ui_shell = ArcadeMenuShell.new("SUPER OFF ROAD 3D", "Kenney 2.5D Stadium Dirt Racing")
+	ui_shell = ArcadeMenuShell.new("SUPER OFF ROAD 3D")
+	ui_shell.auto_lobby_music = false
+	ui_shell.apply_theme_preset(ArcadeTheme.Preset.CRIMSON)
 	ui_canvas.add_child(ui_shell)
 	ui_shell.start_requested.connect(_on_start_requested)
 	ui_shell.music_volume_changed.connect(func(v: float): if sound_manager: sound_manager.set_music_volume(v))
@@ -176,10 +178,7 @@ func _setup_couch_ui() -> void:
 		card.name_clicked.connect(func(_s): _open_name_modal(idx))
 		p_row.add_child(card)
 		ui_slot_cards.append(card)
-	var card_focus := []
-	for c in ui_slot_cards:
-		card_focus.append(c)
-	ArcadeNav.wire_row_focus(card_focus, true)
+	ui_shell.wire_players_cards(ui_slot_cards)
 
 	# --- ARENA PAGE ---
 	var arena_box := ui_shell.arena_box
@@ -367,8 +366,22 @@ func _update_menu_summary() -> void:
 	ui_shell.set_summary("%d Drivers | %s | %d Laps | %s" % [active_count, mode_str, total_laps, aname])
 
 func _refresh_leaderboard_text() -> void:
-	if ui_leaderboard_label and couch_lb:
-		ui_leaderboard_label.text = couch_lb.format_table("Pkt", 8)
+	if ui_shell and couch_lb:
+		var lb_box := ui_shell.extra_box.find_child("LbBox", true, false) as VBoxContainer
+		if lb_box == null:
+			var lb_scroll := ScrollContainer.new()
+			lb_scroll.custom_minimum_size = Vector2(680, 220)
+			lb_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			lb_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			ui_shell.extra_box.add_child(lb_scroll)
+			lb_box = VBoxContainer.new()
+			lb_box.name = "LbBox"
+			lb_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lb_box.add_theme_constant_override("separation", 6)
+			lb_scroll.add_child(lb_box)
+		if ui_leaderboard_label:
+			ui_leaderboard_label.visible = false
+		couch_lb.populate_view(lb_box, "Pkt", 8)
 
 func _enter_lobby() -> void:
 	current_phase = GamePhase.LOBBY
