@@ -325,33 +325,25 @@ func _read_player_input() -> Vector3:
 	var throttle := 0.0
 	var steer := 0.0
 	var nitro := 0.0
-	var slot_idx := 0
-	match control_type:
-		ControlType.HUMAN_KB1:
-			slot_idx = 0
-		ControlType.HUMAN_KB2:
-			slot_idx = 1
-		ControlType.GAMEPAD_0:
-			slot_idx = 0
-		ControlType.GAMEPAD_1:
-			slot_idx = 1
-		ControlType.GAMEPAD_2:
-			slot_idx = 2
-		ControlType.GAMEPAD_3:
-			slot_idx = 3
 
-	var mi = get_node_or_null("/root/MultiplayerInput") if is_inside_tree() else null
-	if mi and mi.has_method("get_slot"):
-		var slot = mi.get_slot(slot_idx)
-		if slot and slot.has_method("is_action_pressed"):
-			if slot.is_action_pressed("gas"): throttle += 1.0
-			if slot.is_action_pressed("brake"): throttle -= 1.0
-			if slot.is_action_pressed("steer_right"): steer += 1.0
-			if slot.is_action_pressed("steer_left"): steer -= 1.0
-			if slot.is_action_just_pressed("nitro"): nitro = 1.0
-			return Vector3(throttle, steer, nitro)
+	if control_type >= ControlType.GAMEPAD_0 and control_type <= ControlType.GAMEPAD_3:
+		var dev := int(control_type) - int(ControlType.GAMEPAD_0)
+		var joy_x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
+		if absf(joy_x) >= 0.2:
+			steer = clampf(joy_x, -1.0, 1.0)
+		else:
+			if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT): steer += 1.0
+			if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT): steer -= 1.0
 
-	var p_prefix := "p%d_" % (slot_idx + 1)
+		if Input.is_joy_button_pressed(dev, JOY_BUTTON_A) or Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT) > 0.25:
+			throttle += 1.0
+		if Input.is_joy_button_pressed(dev, JOY_BUTTON_X) or Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT) > 0.25:
+			throttle -= 1.0
+		if Input.is_joy_button_pressed(dev, JOY_BUTTON_B):
+			nitro = 1.0
+		return Vector3(throttle, steer, nitro)
+
+	var p_prefix := "p1_" if control_type == ControlType.HUMAN_KB1 else "p2_"
 	if InputMap.has_action(p_prefix + "gas"):
 		if Input.is_action_pressed(p_prefix + "gas"): throttle += 1.0
 		if Input.is_action_pressed(p_prefix + "brake"): throttle -= 1.0
