@@ -9,16 +9,16 @@ const OffroadHUD = preload("res://scripts/hud.gd")
 const OffroadSpeedShop = preload("res://scripts/speed_shop.gd")
 const OffroadSoundManager = preload("res://scripts/sound_manager.gd")
 
-const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
-const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
-const CouchPauseOverlay = preload("res://addons/couch_ui/couch_pause_overlay.gd")
-const CouchTouchOverlay = preload("res://addons/couch_ui/couch_touch_overlay.gd")
-const CouchPlayerCard = preload("res://addons/couch_ui/couch_player_card.gd")
-const CouchMenuShell = preload("res://addons/couch_ui/couch_menu_shell.gd")
-const CouchDefaults = preload("res://addons/couch_ui/couch_defaults.gd")
-const CouchMatchOverOverlay = preload("res://addons/couch_ui/couch_match_over_overlay.gd")
-const CouchLeaderboard = preload("res://addons/couch_ui/couch_leaderboard.gd")
-const CouchNameModal = preload("res://addons/couch_ui/couch_name_modal.gd")
+const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
+const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.gd")
+const ArcadeTouchOverlay = preload("res://addons/arcade_ui/arcade_touch_overlay.gd")
+const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
+const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
+const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
+const ArcadeMatchOverOverlay = preload("res://addons/arcade_ui/arcade_match_over_overlay.gd")
+const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
+const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
 
 enum GamePhase {
 	LOBBY,
@@ -50,8 +50,8 @@ var finish_counter: int = 0
 
 # Couch UI
 var ui_canvas: CanvasLayer
-var ui_shell: CouchMenuShell
-var ui_slot_cards: Array[CouchPlayerCard] = []
+var ui_shell: ArcadeMenuShell
+var ui_slot_cards: Array[ArcadePlayerCard] = []
 var ui_arena_btn: Button
 var ui_arena_desc_label: Label
 var ui_mode_btn: Button
@@ -59,11 +59,11 @@ var ui_laps_btn: Button
 var ui_diff_btn: Button
 var ui_leaderboard_btn: Button
 var ui_leaderboard_label: Label
-var ui_pause_overlay: CouchPauseOverlay
-var ui_match_over_overlay: CouchMatchOverOverlay
-var ui_name_modal: CouchNameModal
-var ui_touch_overlay: CouchTouchOverlay
-var couch_lb: CouchLeaderboard
+var ui_pause_overlay: ArcadePauseOverlay
+var ui_match_over_overlay: ArcadeMatchOverOverlay
+var ui_name_modal: ArcadeNameModal
+var ui_touch_overlay: ArcadeTouchOverlay
+var couch_lb: ArcadeLeaderboard
 
 func _ready() -> void:
 	_setup_environment()
@@ -100,7 +100,7 @@ func _setup_environment() -> void:
 	add_child(camera)
 
 func _spawn_trucks() -> void:
-	var slot_defaults := CouchDefaults.detect_slot_modes(4)
+	var slot_defaults := ArcadeDefaults.detect_slot_modes(4)
 	for i in range(4):
 		var is_ai_init: bool = (i > 0)
 		var truck = OffroadTruck.new(i, is_ai_init)
@@ -154,9 +154,9 @@ func _setup_couch_ui() -> void:
 	ui_canvas.layer = 30
 	add_child(ui_canvas)
 
-	couch_lb = CouchLeaderboard.new("super_offroad")
+	couch_lb = ArcadeLeaderboard.new("super_offroad")
 
-	ui_shell = CouchMenuShell.new("SUPER OFF ROAD 3D", "Kenney 2.5D Stadium Dirt Racing")
+	ui_shell = ArcadeMenuShell.new("SUPER OFF ROAD 3D", "Kenney 2.5D Stadium Dirt Racing")
 	ui_canvas.add_child(ui_shell)
 	ui_shell.start_requested.connect(_on_start_requested)
 	ui_shell.music_volume_changed.connect(func(v: float): if sound_manager: sound_manager.set_music_volume(v))
@@ -168,7 +168,7 @@ func _setup_couch_ui() -> void:
 	ui_shell.players_box.add_child(p_row)
 
 	for i in range(4):
-		var card := CouchPlayerCard.new(i, OffroadConfig.TRUCK_COLORS[i], false)
+		var card := ArcadePlayerCard.new(i, OffroadConfig.TRUCK_COLORS[i], false)
 		card.set_player_name(trucks[i].player_name)
 		_sync_card_from_truck(card, trucks[i])
 		var idx := i
@@ -179,7 +179,7 @@ func _setup_couch_ui() -> void:
 	var card_focus := []
 	for c in ui_slot_cards:
 		card_focus.append(c)
-	CouchNav.wire_row_focus(card_focus, true)
+	ArcadeNav.wire_row_focus(card_focus, true)
 
 	# --- ARENA PAGE ---
 	var arena_box := ui_shell.arena_box
@@ -194,7 +194,7 @@ func _setup_couch_ui() -> void:
 	ui_arena_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui_arena_desc_label.custom_minimum_size = Vector2(540, 48)
 	arena_box.add_child(ui_arena_desc_label)
-	ui_shell.wire_subpage_focus(CouchMenuShell.Page.ARENA, [ui_arena_btn])
+	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.ARENA, [ui_arena_btn])
 
 	# --- MATCH PAGE ---
 	var match_box := ui_shell.match_box
@@ -213,7 +213,7 @@ func _setup_couch_ui() -> void:
 	ui_diff_btn.custom_minimum_size = Vector2(420, 44)
 	ui_diff_btn.pressed.connect(_cycle_difficulty)
 	match_box.add_child(ui_diff_btn)
-	ui_shell.wire_subpage_focus(CouchMenuShell.Page.MATCH, [ui_mode_btn, ui_laps_btn, ui_diff_btn])
+	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_mode_btn, ui_laps_btn, ui_diff_btn])
 
 	# --- EXTRA PAGE (LEADERBOARD) ---
 	var extra_box := ui_shell.extra_box
@@ -242,11 +242,11 @@ func _setup_couch_ui() -> void:
 	ui_leaderboard_label.custom_minimum_size = Vector2(560, 180)
 	ui_leaderboard_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	extra_box.add_child(ui_leaderboard_label)
-	CouchNav.wire_row_focus([ui_leaderboard_btn, lb_reset], true)
-	ui_shell.wire_subpage_focus(CouchMenuShell.Page.EXTRA, [ui_leaderboard_btn])
+	ArcadeNav.wire_row_focus([ui_leaderboard_btn, lb_reset], true)
+	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [ui_leaderboard_btn])
 
 	# --- OVERLAYS ---
-	ui_pause_overlay = CouchPauseOverlay.new()
+	ui_pause_overlay = ArcadePauseOverlay.new()
 	ui_canvas.add_child(ui_pause_overlay)
 	ui_pause_overlay.resumed.connect(func(): get_tree().paused = false)
 	ui_pause_overlay.restarted.connect(func():
@@ -260,12 +260,12 @@ func _setup_couch_ui() -> void:
 	ui_pause_overlay.music_volume_changed.connect(func(v: float): if sound_manager: sound_manager.set_music_volume(v))
 	ui_pause_overlay.music_toggled.connect(func(m: bool): if sound_manager: sound_manager.set_music_muted(m))
 
-	ui_match_over_overlay = CouchMatchOverOverlay.new()
+	ui_match_over_overlay = ArcadeMatchOverOverlay.new()
 	ui_canvas.add_child(ui_match_over_overlay)
 	ui_match_over_overlay.rematch_pressed.connect(_start_series)
 	ui_match_over_overlay.lobby_pressed.connect(_enter_lobby)
 
-	ui_name_modal = CouchNameModal.new()
+	ui_name_modal = ArcadeNameModal.new()
 	ui_canvas.add_child(ui_name_modal)
 	ui_name_modal.name_confirmed.connect(func(s_idx: int, new_name: String):
 		if s_idx >= 0 and s_idx < trucks.size():
@@ -275,7 +275,7 @@ func _setup_couch_ui() -> void:
 			_update_menu_summary()
 	)
 
-	ui_touch_overlay = CouchTouchOverlay.new()
+	ui_touch_overlay = ArcadeTouchOverlay.new()
 	ui_canvas.add_child(ui_touch_overlay)
 	ui_touch_overlay.set_gameplay_active(false)
 
@@ -284,7 +284,7 @@ func _setup_couch_ui() -> void:
 	_refresh_leaderboard_text()
 	_update_menu_summary()
 
-func _sync_card_from_truck(card: CouchPlayerCard, t: OffroadTruck) -> void:
+func _sync_card_from_truck(card: ArcadePlayerCard, t: OffroadTruck) -> void:
 	match t.control_type:
 		OffroadTruck.ControlType.HUMAN_KB1:
 			card.ctrl_btn.text = "HUMAN (WASD + Space)"
@@ -381,7 +381,7 @@ func _enter_lobby() -> void:
 		ui_match_over_overlay.visible = false
 	if ui_shell:
 		ui_shell.visible = true
-		ui_shell.show_page(CouchMenuShell.Page.MAIN)
+		ui_shell.show_page(ArcadeMenuShell.Page.MAIN)
 	if ui_touch_overlay:
 		ui_touch_overlay.set_gameplay_active(false)
 	for t in trucks:

@@ -1,8 +1,8 @@
 class_name OffroadSpeedShop
 extends CanvasLayer
 
-const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
-const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
+const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 
 signal next_race_requested()
 
@@ -48,7 +48,7 @@ func _ready() -> void:
 	var panel = Panel.new()
 	panel.position = Vector2(240, 80)
 	panel.size = Vector2(800, 560)
-	panel.theme = CouchTheme.build()
+	panel.theme = ArcadeTheme.build()
 	overlay.add_child(panel)
 	
 	# Title
@@ -137,7 +137,7 @@ func _ready() -> void:
 	panel.add_child(btn_next)
 	focus_buttons.append(btn_next)
 
-	CouchNav.wire_vertical_focus(focus_buttons, true)
+	ArcadeNav.wire_vertical_focus(focus_buttons, true)
 	_grab_initial_focus()
 
 func _input(event: InputEvent) -> void:
@@ -146,7 +146,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_A and not event.is_action("ui_accept"):
 			var vp := get_viewport()
-			if vp and CouchNav.activate_focused(vp):
+			if vp and ArcadeNav.activate_focused(vp):
 				vp.set_input_as_handled()
 		elif event.button_index == JOY_BUTTON_START:
 			var vp := get_viewport()
