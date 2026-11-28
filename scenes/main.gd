@@ -10,6 +10,7 @@ const OffroadSpeedShop = preload("res://scripts/speed_shop.gd")
 const OffroadSoundManager = preload("res://scripts/sound_manager.gd")
 
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeArenaPicker = preload("res://addons/arcade_ui/arcade_arena_picker.gd")
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.gd")
 const ArcadeTouchOverlay = preload("res://addons/arcade_ui/arcade_touch_overlay.gd")
@@ -31,6 +32,7 @@ enum GamePhase {
 var current_phase: GamePhase = GamePhase.LOBBY
 var warmup_timer: float = 0.0
 var selected_arena_idx: int = 0
+var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5]
 var grand_prix_races: int = 3 # 1 = Single Race, 3 = Mini GP, 6 = Full GP
 var current_gp_race: int = 1
 var total_laps: int = OffroadConfig.DEFAULT_TOTAL_LAPS
@@ -52,8 +54,7 @@ var finish_counter: int = 0
 var ui_canvas: CanvasLayer
 var ui_shell: ArcadeMenuShell
 var ui_slot_cards: Array[ArcadePlayerCard] = []
-var ui_arena_btn: Button
-var ui_arena_desc_label: Label
+var ui_arena_picker: ArcadeArenaPicker
 var ui_mode_btn: Button
 var ui_laps_btn: Button
 var ui_diff_btn: Button
@@ -183,17 +184,43 @@ func _setup_couch_ui() -> void:
 	# --- ARENA PAGE ---
 	var arena_box := ui_shell.arena_box
 
-	ui_arena_btn = Button.new()
-	ui_arena_btn.custom_minimum_size = Vector2(460, 48)
-	ui_arena_btn.pressed.connect(func(): _load_arena(selected_arena_idx + 1))
-	arena_box.add_child(ui_arena_btn)
-
-	ui_arena_desc_label = Label.new()
-	ui_arena_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_arena_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ui_arena_desc_label.custom_minimum_size = Vector2(540, 48)
-	arena_box.add_child(ui_arena_desc_label)
-	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.ARENA, [ui_arena_btn])
+	ui_arena_picker = ArcadeArenaPicker.new()
+	ui_arena_picker.min_enabled = 1
+	var arena_items: Array[Dictionary] = []
+	for i in range(TrackDefinition.get_arena_count()):
+		var d: Dictionary = TrackDefinition.get_arena_data(i)
+		var tags: Array[String] = []
+		var g_str := "\n".join(d.get("grid", []))
+		if "R" in g_str or "r" in g_str:
+			tags.append("Sprünge")
+		if not (d.get("mud_cells", []) as Array).is_empty():
+			tags.append("Schlamm")
+		if tags.is_empty():
+			tags.append("Klassik")
+		arena_items.append({
+			"id": str(i),
+			"title": str(d.get("name", "ARENA %d" % (i + 1))),
+			"subtitle": str(d.get("desc", "")),
+			"tags": tags,
+			"enabled": arena_pool.has(i),
+		})
+	ui_arena_picker.set_arenas(arena_items)
+	ui_arena_picker.arena_focused.connect(func(aid: String) -> void:
+		_load_arena(int(aid))
+	)
+	ui_arena_picker.pool_changed.connect(func(ids: Array[String]) -> void:
+		arena_pool.clear()
+		for s in ids:
+			arena_pool.append(int(s))
+		if arena_pool.is_empty():
+			arena_pool = [0]
+		if not arena_pool.has(selected_arena_idx):
+			_load_arena(arena_pool[0])
+		else:
+			_update_menu_summary()
+	)
+	arena_box.add_child(ui_arena_picker)
+	ui_shell.wire_arena_picker(ui_arena_picker, ArcadeMenuShell.Page.ARENA)
 
 	# --- MATCH PAGE ---
 	var match_box := ui_shell.match_box
@@ -339,10 +366,7 @@ func _cycle_difficulty() -> void:
 	_update_menu_summary()
 
 func _update_arena_ui() -> void:
-	if ui_arena_btn and track:
-		ui_arena_btn.text = "◀  ARENA (%d/%d): %s  ▶" % [selected_arena_idx + 1, TrackDefinition.get_arena_count(), track.arena_name]
-	if ui_arena_desc_label and track:
-		ui_arena_desc_label.text = track.arena_description
+	_update_menu_summary()
 
 func _update_match_ui() -> void:
 	if ui_mode_btn:
@@ -586,7 +610,9 @@ func _on_next_race_from_shop() -> void:
 		speed_shop.queue_free()
 		speed_shop = null
 	current_gp_race += 1
-	_load_arena(selected_arena_idx + 1)
+	var pos := arena_pool.find(selected_arena_idx)
+	var next_idx := arena_pool[(pos + 1) % arena_pool.size()] if not arena_pool.is_empty() else (selected_arena_idx + 1)
+	_load_arena(next_idx)
 	_start_race()
 
 func _show_match_over() -> void:
