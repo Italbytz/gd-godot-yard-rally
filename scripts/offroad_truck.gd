@@ -1,21 +1,41 @@
 class_name OffroadTruck
-extends CharacterBody2D
+extends CharacterBody3D
+
+const OffroadConfig = preload("res://scripts/offroad_config.gd")
+const OffroadPickup = preload("res://scripts/pickup.gd")
 
 signal lap_completed(truck: OffroadTruck, lap: int)
 signal race_finished(truck: OffroadTruck, rank: int)
+signal bump_occurred(force: float, pos: Vector3)
+signal pickup_collected_sfx(pickup_type: int)
+
+enum ControlType {
+	HUMAN_KB1,
+	HUMAN_KB2,
+	GAMEPAD_0,
+	GAMEPAD_1,
+	GAMEPAD_2,
+	GAMEPAD_3,
+	AI_BOT,
+	OFF
+}
 
 @export var truck_id: int = 0
 @export var is_ai: bool = false
+var control_type: ControlType = ControlType.HUMAN_KB1
+var bot_difficulty: float = 1.0
+var player_name: String = "TRUCK"
 
 var truck_color: Color = Color.RED
 var truck_name: String = "TRUCK"
 
-# Vehicle Kinematics
-var heading_angle: float = 0.0 # Bogenmaß (0 = nach rechts)
+# Vehicle Kinematics (XZ-Ebene; yaw = 0 bedeutet +Z lokal nach vorne)
+var heading_angle: float = PI * 0.5
 var current_speed: float = 0.0
 var drift_velocity: Vector2 = Vector2.ZERO
+var steer_input_visual: float = 0.0
 
-# Z-Elevation Jump Physics
+# Z-Elevation Jump Physics (Y-Achse)
 var z_height: float = 0.0
 var z_velocity: float = 0.0
 
@@ -41,380 +61,447 @@ var current_lap: int = 1
 var next_checkpoint: int = 0
 var has_finished: bool = false
 var finish_rank: int = 0
+var is_race_frozen: bool = true
 
-# Visual Nodes
-var shadow_node: Polygon2D
-var visual_body: Node2D
-var chassis_poly: Polygon2D
-var nitro_flames: CPUParticles2D
-var dirt_spray: CPUParticles2D
+# Visual Nodes (Kenney 3D)
+var shadow_mesh: MeshInstance3D
+var visual_pivot: Node3D
+var model_root: Node3D
+var wheel_fl: Node3D
+var wheel_fr: Node3D
+var wheel_bl: Node3D
+var wheel_br: Node3D
+var smoke_particles: GPUParticles3D
+var nitro_particles: GPUParticles3D
 
 # AI Navigation
-var ai_waypoints: Array[Vector2] = []
+var ai_waypoints: Array[Vector3] = []
 var ai_waypoint_index: int = 0
+var ai_lane_offset: float = 0.0
+var _stuck_timer: float = 0.0
+var _reverse_recovery_timer: float = 0.0
+var other_trucks: Array = []
+var pickup_container: Node3D
 
 func _init(id: int = 0, ai: bool = false) -> void:
 	truck_id = id
 	is_ai = ai
+	control_type = ControlType.AI_BOT if ai else ControlType.HUMAN_KB1
+	ai_lane_offset = (float(id) - 1.5) * 1.1
 	if truck_id >= 0 and truck_id < OffroadConfig.TRUCK_COLORS.size():
 		truck_color = OffroadConfig.TRUCK_COLORS[truck_id]
 		truck_name = OffroadConfig.TRUCK_NAMES[truck_id]
+		player_name = truck_name
 
 func _ready() -> void:
 	collision_layer = OffroadConfig.COLLISION_LAYER_TRUCKS
 	collision_mask = OffroadConfig.COLLISION_LAYER_WORLD | OffroadConfig.COLLISION_LAYER_TRUCKS
-	
-	# Collider
-	var col = CollisionShape2D.new()
-	var rect = RectangleShape2D.new()
-	rect.size = Vector2(36, 22)
-	col.shape = rect
+
+	var col = CollisionShape3D.new()
+	var capsule = BoxShape3D.new()
+	capsule.size = Vector3(1.3, 1.0, 2.2)
+	col.shape = capsule
+	col.position = Vector3(0.0, 0.55, 0.0)
 	add_child(col)
-	
+
 	_setup_visuals()
 
+func set_control_type(ctype: ControlType) -> void:
+	control_type = ctype
+	is_ai = (ctype == ControlType.AI_BOT)
+	visible = (ctype != ControlType.OFF)
+	if ctype == ControlType.OFF:
+		collision_layer = 0
+		collision_mask = 0
+	else:
+		collision_layer = OffroadConfig.COLLISION_LAYER_TRUCKS
+		collision_mask = OffroadConfig.COLLISION_LAYER_WORLD | OffroadConfig.COLLISION_LAYER_TRUCKS
+
 func _setup_visuals() -> void:
-	# 1. Shadow Node (bleibt auf dem Boden)
-	shadow_node = Polygon2D.new()
-	var shadow_pts = PackedVector2Array()
-	var segments = 12
-	for i in range(segments):
-		var a = (float(i) / float(segments)) * TAU
-		shadow_pts.append(Vector2(cos(a) * 20.0, sin(a) * 12.0))
-	shadow_node.polygon = shadow_pts
-	shadow_node.color = Color(0.0, 0.0, 0.0, 0.35)
-	add_child(shadow_node)
-	
-	# 2. Visual Body (hebt bei Sprüngen ab)
-	visual_body = Node2D.new()
-	add_child(visual_body)
-	
-	# 4 Räder (Tires)
-	var tire_color = Color(0.12, 0.12, 0.14)
-	var wheel_offsets = [
-		Vector2(11, -12), Vector2(-11, -12),
-		Vector2(11, 12), Vector2(-11, 12)
-	]
-	for off in wheel_offsets:
-		var wheel = Polygon2D.new()
-		wheel.polygon = PackedVector2Array([
-			Vector2(-5, -3), Vector2(5, -3), Vector2(5, 3), Vector2(-5, 3)
-		])
-		wheel.position = off
-		wheel.color = tire_color
-		visual_body.add_child(wheel)
-		
-		# Felge
-		var rim = Polygon2D.new()
-		rim.polygon = PackedVector2Array([
-			Vector2(-2, -1.5), Vector2(2, -1.5), Vector2(2, 1.5), Vector2(-2, 1.5)
-		])
-		rim.position = off
-		rim.color = Color(0.7, 0.7, 0.75)
-		visual_body.add_child(rim)
-	
-	# Karosserie / Chassis
-	chassis_poly = Polygon2D.new()
-	chassis_poly.polygon = PackedVector2Array([
-		Vector2(-16, -10), Vector2(12, -10), Vector2(17, -7),
-		Vector2(17, 7), Vector2(12, 10), Vector2(-16, 10)
-	])
-	chassis_poly.color = truck_color
-	visual_body.add_child(chassis_poly)
-	
-	# Windschutzscheibe & Dach
-	var roof_poly = Polygon2D.new()
-	roof_poly.polygon = PackedVector2Array([
-		Vector2(-4, -7), Vector2(7, -6), Vector2(7, 6), Vector2(-4, 7)
-	])
-	roof_poly.color = Color(0.15, 0.2, 0.28)
-	visual_body.add_child(roof_poly)
-	
-	# Ladefläche Überrollbügel
-	var rollbar = Polygon2D.new()
-	rollbar.polygon = PackedVector2Array([
-		Vector2(-12, -8), Vector2(-8, -8), Vector2(-8, 8), Vector2(-12, 8)
-	])
-	rollbar.color = Color(0.85, 0.85, 0.9)
-	visual_body.add_child(rollbar)
-	
-	# Dirt Spray Particles
-	dirt_spray = CPUParticles2D.new()
-	dirt_spray.position = Vector2(-16, 0)
-	dirt_spray.emitting = false
-	dirt_spray.amount = 12
-	dirt_spray.lifetime = 0.4
-	dirt_spray.spread = 45.0
-	dirt_spray.gravity = Vector2.ZERO
-	dirt_spray.initial_velocity_min = 40.0
-	dirt_spray.initial_velocity_max = 80.0
-	dirt_spray.color = Color(0.45, 0.32, 0.18, 0.8) # Lehmbraun
-	dirt_spray.scale_amount_min = 2.0
-	dirt_spray.scale_amount_max = 4.0
-	visual_body.add_child(dirt_spray)
-	
-	# Nitro Flame Particles
-	nitro_flames = CPUParticles2D.new()
-	nitro_flames.position = Vector2(-18, 0)
-	nitro_flames.emitting = false
-	nitro_flames.amount = 20
-	nitro_flames.lifetime = 0.25
-	nitro_flames.spread = 15.0
-	nitro_flames.gravity = Vector2.ZERO
-	nitro_flames.initial_velocity_min = 120.0
-	nitro_flames.initial_velocity_max = 200.0
-	nitro_flames.color = Color(1.0, 0.4, 0.1, 0.9)
-	nitro_flames.scale_amount_min = 3.0
-	nitro_flames.scale_amount_max = 6.0
-	visual_body.add_child(nitro_flames)
+	# 1. Bodenschatten
+	shadow_mesh = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = 1.05
+	cyl.bottom_radius = 1.05
+	cyl.height = 0.02
+	shadow_mesh.mesh = cyl
+	shadow_mesh.position = Vector3(0.0, 0.03, 0.0)
+	var smat = StandardMaterial3D.new()
+	smat.albedo_color = Color(0.0, 0.0, 0.0, 0.35)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow_mesh.material_override = smat
+	add_child(shadow_mesh)
+
+	# 2. Visual Pivot (wird bei Sprüngen angehoben)
+	visual_pivot = Node3D.new()
+	add_child(visual_pivot)
+
+	var model_path := OffroadConfig.TRUCK_MODEL_PATHS[truck_id % OffroadConfig.TRUCK_MODEL_PATHS.size()]
+	var scene := load(model_path) as PackedScene
+	if scene:
+		model_root = scene.instantiate()
+		model_root.scale = Vector3(1.6, 1.6, 1.6)
+		visual_pivot.add_child(model_root)
+		wheel_fl = model_root.get_node_or_null("wheel-front-left")
+		wheel_fr = model_root.get_node_or_null("wheel-front-right")
+		wheel_bl = model_root.get_node_or_null("wheel-back-left")
+		wheel_br = model_root.get_node_or_null("wheel-back-right")
+
+	# 3. Staub- & Nitro-Partikel
+	smoke_particles = _create_particles(Color(0.65, 0.52, 0.36, 0.55), 0.35, 18)
+	smoke_particles.position = Vector3(0.0, 0.15, -0.9)
+	visual_pivot.add_child(smoke_particles)
+
+	nitro_particles = _create_particles(Color(0.2, 0.85, 1.0, 0.85), 0.45, 24)
+	nitro_particles.position = Vector3(0.0, 0.35, -1.1)
+	nitro_particles.emitting = false
+	visual_pivot.add_child(nitro_particles)
+
+func _create_particles(col: Color, pscale: float, amount: int) -> GPUParticles3D:
+	var p = GPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 0.45
+	p.emitting = false
+	var mat = ParticleProcessMaterial.new()
+	mat.direction = Vector3(0.0, 0.4, -1.0)
+	mat.spread = 22.0
+	mat.initial_velocity_min = 1.5
+	mat.initial_velocity_max = 3.5
+	mat.gravity = Vector3(0.0, -2.0, 0.0)
+	mat.scale_min = pscale * 0.6
+	mat.scale_max = pscale
+	mat.color = col
+	p.process_material = mat
+
+	var quad = QuadMesh.new()
+	var qmat = StandardMaterial3D.new()
+	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	qmat.vertex_color_use_as_albedo = true
+	var smoke_tex = load("res://sprites/smoke.png") as Texture2D
+	if smoke_tex:
+		qmat.albedo_texture = smoke_tex
+	quad.material = qmat
+	p.draw_pass_1 = quad
+	return p
+
+func get_effective_accel() -> float:
+	var lvl = upgrades.get("accel", 1)
+	return OffroadConfig.BASE_ACCEL * (1.0 + (lvl - 1) * 0.12)
+
+func get_effective_max_speed() -> float:
+	var lvl = upgrades.get("top_speed", 1)
+	return OffroadConfig.BASE_MAX_SPEED * (1.0 + (lvl - 1) * 0.10)
+
+func get_effective_grip() -> float:
+	var lvl = upgrades.get("tires", 1)
+	return minf(0.98, OffroadConfig.BASE_TIRE_GRIP + (lvl - 1) * 0.03)
+
+func get_effective_shock_retention() -> float:
+	var lvl = upgrades.get("shocks", 1)
+	return minf(0.95, 0.55 + (lvl - 1) * 0.10)
 
 func _physics_process(delta: float) -> void:
-	if has_finished:
-		# Ausrollen nach Zieldurchfahrt
-		current_speed = move_toward(current_speed, 0.0, 150.0 * delta)
-		drift_velocity = drift_velocity.move_toward(Vector2.ZERO, 300.0 * delta)
-		velocity = Vector2.from_angle(heading_angle) * current_speed + drift_velocity
-		move_and_slide()
-		_update_visual_transforms()
+	if control_type == ControlType.OFF:
 		return
-		
-	_process_nitro(delta)
-	_process_elevation(delta)
-	
-	var input_steer = 0.0
-	var input_gas = 0.0
-	var input_brake = 0.0
-	var trigger_nitro = false
-	
-	if is_ai:
-		var ai_in = _calculate_ai_inputs()
-		input_steer = ai_in.steer
-		input_gas = ai_in.gas
-		trigger_nitro = ai_in.nitro
-	else:
-		input_steer = _read_steer_input()
-		input_gas = _read_gas_input()
-		input_brake = _read_brake_input()
-		trigger_nitro = _read_nitro_input()
-		
-	if trigger_nitro:
-		activate_nitro()
-		
-	# Lenkung nur wenn Bodenkontakt
-	if z_height <= 0.0:
-		var steer_mult = 1.0
-		# Rückwärts lenken umkehren
-		if current_speed < -10.0:
-			steer_mult = -1.0
-		var steer_rate = OffroadConfig.BASE_STEER_SPEED * steer_mult
-		heading_angle += input_steer * steer_rate * delta
-		heading_angle = wrapf(heading_angle, -PI, PI)
-		
-	# Antrieb & Bremsen
-	var max_spd = get_max_speed()
-	var accel_rate = get_accel_rate()
-	
-	# Oberflächen-Effekte
-	match current_surface:
-		OffroadConfig.SurfaceType.MUD:
-			max_spd *= 0.55
-			accel_rate *= 0.6
-		OffroadConfig.SurfaceType.WATER:
-			max_spd *= 0.85
-			accel_rate *= 0.4
-	
-	if nitro_active:
-		max_spd = OffroadConfig.NITRO_BOOST_SPEED
-		accel_rate = OffroadConfig.NITRO_ACCEL_BOOST
-		
-	if z_height <= 0.0:
-		if input_gas > 0.0:
-			current_speed = move_toward(current_speed, max_spd, accel_rate * delta)
-		elif input_brake > 0.0:
-			current_speed = move_toward(current_speed, -OffroadConfig.BASE_REVERSE_SPEED, OffroadConfig.BASE_BRAKE_FORCE * delta)
-		else:
-			# Rollwiderstand / Ausrollen
-			var drag = 160.0
-			if current_surface == OffroadConfig.SurfaceType.MUD:
-				drag = 380.0
-			current_speed = move_toward(current_speed, 0.0, drag * delta)
-	
-	# Drift-Berechnung (Schlupfwinkel)
-	var forward_dir = Vector2.from_angle(heading_angle)
-	var grip = get_tire_grip()
-	if current_surface == OffroadConfig.SurfaceType.WATER:
-		grip = 0.18 # Aquaplaning
-	elif current_surface == OffroadConfig.SurfaceType.MUD:
-		grip *= 0.7
-		
-	# Drift-Dämpfung
-	drift_velocity = drift_velocity.move_toward(Vector2.ZERO, grip * 600.0 * delta)
-	
-	# Wenn wir lenken, entsteht Querschlupf
-	if abs(input_steer) > 0.1 and abs(current_speed) > 50.0:
-		var lateral_impulse = forward_dir.orthogonal() * (-input_steer * current_speed * (1.0 - grip) * 0.45)
-		drift_velocity += lateral_impulse * delta
-		if dirt_spray and z_height <= 0.0:
-			dirt_spray.emitting = true
-	else:
-		if dirt_spray:
-			dirt_spray.emitting = false
-			
-	velocity = forward_dir * current_speed + drift_velocity
-	move_and_slide()
-	
-	_update_visual_transforms()
 
-func _process_nitro(delta: float) -> void:
+	if has_finished or is_race_frozen:
+		current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_BRAKE_FORCE * delta)
+		drift_velocity = drift_velocity.move_toward(Vector2.ZERO, OffroadConfig.BASE_BRAKE_FORCE * delta)
+		_update_visuals(delta)
+		return
+
+	var throttle := 0.0
+	var steer := 0.0
+	var wants_nitro := false
+
+	if is_ai:
+		var ai_ctrl = _process_ai(delta)
+		throttle = ai_ctrl.x
+		steer = ai_ctrl.y
+		wants_nitro = ai_ctrl.z > 0.5
+	else:
+		var inp = _read_player_input()
+		throttle = inp.x
+		steer = inp.y
+		wants_nitro = inp.z > 0.5
+
+	steer_input_visual = steer
+
+	if wants_nitro and nitros_remaining > 0 and not nitro_active:
+		activate_nitro()
+
 	if nitro_active:
 		nitro_timer -= delta
 		if nitro_timer <= 0.0:
 			nitro_active = false
-			if nitro_flames:
-				nitro_flames.emitting = false
 
-func _process_elevation(delta: float) -> void:
-	if z_height > 0.0 or z_velocity != 0.0:
+	# Z-Elevation Sprungphysik (Y in 3D)
+	if z_height > 0.0 or z_velocity > 0.0:
 		z_height += z_velocity * delta
 		z_velocity -= OffroadConfig.GRAVITY_Z * delta
-		
 		if z_height <= 0.0:
-			# Landung auf dem Boden
 			z_height = 0.0
-			var landing_shock = get_shocks_absorption()
-			# Je schwächer die Shocks, desto mehr Speedverlust bei der Landung
-			current_speed *= landing_shock
 			z_velocity = 0.0
+			var retention = get_effective_shock_retention()
+			current_speed *= retention
 
-func _update_visual_transforms() -> void:
-	# Drehung
-	visual_body.rotation = heading_angle
-	shadow_node.rotation = heading_angle
-	
-	# Elevation (Z-Sprung)
-	visual_body.position.y = -z_height
-	var scale_factor = 1.0 + (z_height * 0.0018)
-	visual_body.scale = Vector2.ONE * scale_factor
-	
-	# Schatten wächst und wandert ab
-	shadow_node.position = Vector2(0, z_height * 0.3)
-	shadow_node.scale = Vector2.ONE * max(0.6, 1.0 - (z_height * 0.002))
+	# Surface Modifiers
+	var surface_drag := 1.0
+	var surface_grip_mult := 1.0
+	if z_height <= 0.05:
+		match current_surface:
+			OffroadConfig.SurfaceType.MUD:
+				surface_drag = 0.58
+				surface_grip_mult = 0.72
+			OffroadConfig.SurfaceType.WATER:
+				surface_drag = 0.70
+				surface_grip_mult = 0.55
 
-func activate_nitro() -> bool:
-	if nitros_remaining > 0 and not nitro_active:
-		nitros_remaining -= 1
-		nitro_active = true
-		nitro_timer = OffroadConfig.NITRO_DURATION
-		current_speed = max(current_speed + 180.0, OffroadConfig.NITRO_BOOST_SPEED * 0.8)
-		if nitro_flames:
-			nitro_flames.emitting = true
-		return true
-	return false
+	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
+	if absf(current_speed) > 0.8:
+		var turn_factor := clampf(absf(current_speed) / 8.0, 0.35, 1.0)
+		var dir_sign := 1.0 if current_speed >= 0.0 else -1.0
+		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * turn_factor * dir_sign * delta
 
-func launch_ramp(force: float = OffroadConfig.RAMP_LAUNCH_VEL_Z) -> void:
-	if z_height <= 5.0:
-		z_velocity = force
-		z_height = 5.0
+	var forward_2d := Vector2(sin(heading_angle), cos(heading_angle))
 
-func collect_pickup(type: OffroadPickup.PickupType) -> void:
+	var max_spd := get_effective_max_speed() * surface_drag
+	var accel := get_effective_accel()
+	if nitro_active:
+		max_spd = maxf(max_spd, OffroadConfig.NITRO_BOOST_SPEED)
+		accel += OffroadConfig.NITRO_ACCEL_BOOST
+	if is_ai:
+		max_spd *= bot_difficulty
+		accel *= bot_difficulty
+
+	if throttle > 0.0:
+		current_speed = move_toward(current_speed, max_spd * throttle, accel * delta)
+	elif throttle < 0.0:
+		if current_speed > 0.5:
+			current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_BRAKE_FORCE * delta)
+		else:
+			current_speed = move_toward(current_speed, -OffroadConfig.BASE_REVERSE_SPEED, accel * 0.7 * delta)
+	else:
+		current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_ACCEL * 0.45 * delta)
+
+	var target_vel := forward_2d * current_speed
+	var grip := get_effective_grip() * surface_grip_mult
+	if z_height > 0.05:
+		grip = 0.15
+	drift_velocity = drift_velocity.lerp(target_vel, clampf(grip * 10.0 * delta, 0.0, 1.0))
+
+	velocity = Vector3(drift_velocity.x, 0.0, drift_velocity.y)
+	if is_inside_tree():
+		move_and_slide()
+
+		# Kollisions-Reaktion & Abprall-Impuls zwischen Trucks
+		for i in range(get_slide_collision_count()):
+			var col_info := get_slide_collision(i)
+			var collider := col_info.get_collider()
+			if collider is OffroadTruck and collider != self:
+				var push_dir: Vector3 = global_position - collider.global_position
+				push_dir.y = 0.0
+				if push_dir.length_squared() > 0.001:
+					var n2 := Vector2(push_dir.x, push_dir.z).normalized()
+					drift_velocity += n2 * OffroadConfig.TRUCK_BUMP_IMPULSE * 0.5
+					collider.drift_velocity -= n2 * OffroadConfig.TRUCK_BUMP_IMPULSE * 0.5
+					bump_occurred.emit(drift_velocity.length(), global_position)
+			else:
+				# Sanftes Abgleiten entlang der Leitplanke ohne kompletten Stillstand
+				var normal_xz := Vector2(col_info.get_normal().x, col_info.get_normal().z)
+				if normal_xz.length_squared() > 0.001:
+					normal_xz = normal_xz.normalized()
+					var into_wall := drift_velocity.dot(normal_xz)
+					if into_wall < 0.0:
+						drift_velocity -= normal_xz * into_wall * 1.15
+						current_speed *= 0.88
+
+	_update_visuals(delta)
+
+func _read_player_input() -> Vector3:
+	var throttle := 0.0
+	var steer := 0.0
+	var nitro := 0.0
+	var slot_idx := 0
+	match control_type:
+		ControlType.HUMAN_KB1:
+			slot_idx = 0
+		ControlType.HUMAN_KB2:
+			slot_idx = 1
+		ControlType.GAMEPAD_0:
+			slot_idx = 0
+		ControlType.GAMEPAD_1:
+			slot_idx = 1
+		ControlType.GAMEPAD_2:
+			slot_idx = 2
+		ControlType.GAMEPAD_3:
+			slot_idx = 3
+
+	var mi = get_node_or_null("/root/MultiplayerInput") if is_inside_tree() else null
+	if mi and mi.has_method("get_slot"):
+		var slot = mi.get_slot(slot_idx)
+		if slot and slot.has_method("is_action_pressed"):
+			if slot.is_action_pressed("gas"): throttle += 1.0
+			if slot.is_action_pressed("brake"): throttle -= 1.0
+			if slot.is_action_pressed("steer_right"): steer += 1.0
+			if slot.is_action_pressed("steer_left"): steer -= 1.0
+			if slot.is_action_just_pressed("nitro"): nitro = 1.0
+			return Vector3(throttle, steer, nitro)
+
+	var p_prefix := "p%d_" % (slot_idx + 1)
+	if InputMap.has_action(p_prefix + "gas"):
+		if Input.is_action_pressed(p_prefix + "gas"): throttle += 1.0
+		if Input.is_action_pressed(p_prefix + "brake"): throttle -= 1.0
+		if Input.is_action_pressed(p_prefix + "steer_right"): steer += 1.0
+		if Input.is_action_pressed(p_prefix + "steer_left"): steer -= 1.0
+		if Input.is_action_just_pressed(p_prefix + "nitro"): nitro = 1.0
+	return Vector3(throttle, steer, nitro)
+
+func _process_ai(delta: float) -> Vector3:
+	if ai_waypoints.is_empty():
+		return Vector3(1.0, 0.0, 0.0)
+
+	# Stuck-Erkennung: kurz rückwärts freilenken
+	if _reverse_recovery_timer > 0.0:
+		_reverse_recovery_timer -= delta
+		return Vector3(-1.0, 0.8 if (truck_id % 2 == 0) else -0.8, 0.0)
+
+	if drift_velocity.length() < 2.2:
+		_stuck_timer += delta
+		if _stuck_timer > 0.9:
+			_stuck_timer = 0.0
+			_reverse_recovery_timer = 0.55
+			return Vector3(-1.0, 0.8, 0.0)
+	else:
+		_stuck_timer = 0.0
+
+	var wp_base := ai_waypoints[ai_waypoint_index]
+	var next_wp := ai_waypoints[(ai_waypoint_index + 1) % ai_waypoints.size()]
+	var seg_dir := Vector2(next_wp.x - wp_base.x, next_wp.z - wp_base.z)
+	var lane_vec := Vector2(-seg_dir.y, seg_dir.x).normalized() * ai_lane_offset if seg_dir.length_squared() > 0.01 else Vector2.ZERO
+	var target_2d := Vector2(wp_base.x, wp_base.z) + lane_vec
+
+	# Nahes Pickup mitnehmen, falls es auf dem Weg liegt
+	if pickup_container:
+		for child in pickup_container.get_children():
+			if is_instance_valid(child):
+				var ppos := Vector2(child.global_position.x, child.global_position.z)
+				var my_2d := Vector2(global_position.x, global_position.z)
+				if my_2d.distance_to(ppos) < 8.5 and my_2d.distance_to(ppos) < my_2d.distance_to(target_2d):
+					var fwd := Vector2(sin(heading_angle), cos(heading_angle))
+					if fwd.dot((ppos - my_2d).normalized()) > 0.55:
+						target_2d = ppos
+						break
+
+	var my_pos_2d := Vector2(global_position.x, global_position.z)
+	if my_pos_2d.distance_to(Vector2(wp_base.x, wp_base.z)) < 5.2:
+		ai_waypoint_index = (ai_waypoint_index + 1) % ai_waypoints.size()
+		wp_base = ai_waypoints[ai_waypoint_index]
+		target_2d = Vector2(wp_base.x, wp_base.z) + lane_vec
+
+	var desired_dir := (target_2d - my_pos_2d).normalized()
+	# Ausweichen vor vorausfahrendem Truck
+	for other in other_trucks:
+		if is_instance_valid(other) and other != self and other.control_type != ControlType.OFF:
+			var o2 := Vector2(other.global_position.x, other.global_position.z)
+			var d := my_pos_2d.distance_to(o2)
+			if d < 3.4 and d > 0.1:
+				desired_dir = (desired_dir + (my_pos_2d - o2).normalized() * 0.65).normalized()
+
+	var forward_2d := Vector2(sin(heading_angle), cos(heading_angle))
+	var cross_val := forward_2d.x * desired_dir.y - forward_2d.y * desired_dir.x
+	var dot_val := forward_2d.dot(desired_dir)
+	var steer := clampf(cross_val * 2.4, -1.0, 1.0)
+	var throttle := 1.0 if dot_val > 0.1 else 0.45
+	var wants_nitro := 1.0 if (dot_val > 0.88 and nitros_remaining > 0 and not nitro_active and randf() < 0.04) else 0.0
+
+	return Vector3(throttle, steer, wants_nitro)
+
+func activate_nitro() -> void:
+	if nitros_remaining <= 0 or nitro_active:
+		return
+	nitros_remaining -= 1
+	nitro_active = true
+	nitro_timer = OffroadConfig.NITRO_DURATION
+
+func launch_ramp() -> void:
+	if z_height <= 0.1 and z_velocity <= 0.0:
+		var speed_ratio := clampf(absf(current_speed) / OffroadConfig.BASE_MAX_SPEED, 0.35, 1.4)
+		z_velocity = OffroadConfig.RAMP_LAUNCH_VEL_Z * speed_ratio
+
+func collect_pickup(type: int) -> void:
 	if type == OffroadPickup.PickupType.CASH:
-		cash += 10000
+		cash += 2500
 	elif type == OffroadPickup.PickupType.NITRO:
 		nitros_remaining += 1
+	pickup_collected_sfx.emit(type)
 
 func trigger_checkpoint(cp_index: int) -> void:
+	if has_finished:
+		return
 	if cp_index == next_checkpoint:
-		next_checkpoint = (next_checkpoint + 1) % 4
-		if cp_index == 0:
-			# Start / Finish Line überquert
-			current_lap += 1
-			lap_completed.emit(self, current_lap)
-			if current_lap > OffroadConfig.DEFAULT_TOTAL_LAPS:
+		next_checkpoint += 1
+		if next_checkpoint >= 4:
+			next_checkpoint = 0
+			if current_lap >= OffroadConfig.DEFAULT_TOTAL_LAPS:
 				has_finished = true
-				race_finished.emit(self, finish_rank)
+				race_finished.emit(self, 0)
+			else:
+				current_lap += 1
+				lap_completed.emit(self, current_lap)
 
-# Upgrade Query Helpers
-func get_accel_rate() -> float:
-	var lvl = upgrades.get("accel", 1)
-	return OffroadConfig.BASE_ACCEL + (lvl - 1) * 45.0
+func buy_upgrade(key: String) -> bool:
+	var cur = upgrades.get(key, 1)
+	if cur >= OffroadConfig.MAX_UPGRADE_LEVEL:
+		return false
+	if cash < OffroadConfig.UPGRADE_PRICE:
+		return false
+	cash -= OffroadConfig.UPGRADE_PRICE
+	upgrades[key] = cur + 1
+	return true
 
-func get_max_speed() -> float:
-	var lvl = upgrades.get("top_speed", 1)
-	return OffroadConfig.BASE_MAX_SPEED + (lvl - 1) * 30.0
+func buy_nitro() -> bool:
+	if cash < OffroadConfig.NITRO_PRICE:
+		return false
+	cash -= OffroadConfig.NITRO_PRICE
+	nitros_remaining += 1
+	return true
 
-func get_tire_grip() -> float:
-	var lvl = upgrades.get("tires", 1)
-	return min(0.96, OffroadConfig.BASE_TIRE_GRIP + (lvl - 1) * 0.025)
+func auto_buy_ai_upgrades() -> void:
+	var keys := ["top_speed", "accel", "tires", "shocks"]
+	var safety := 8
+	while cash >= OffroadConfig.NITRO_PRICE and safety > 0:
+		safety -= 1
+		if nitros_remaining < 3 and buy_nitro():
+			continue
+		var k: String = keys[randi() % keys.size()]
+		if not buy_upgrade(k):
+			break
 
-func get_shocks_absorption() -> float:
-	var lvl = upgrades.get("shocks", 1)
-	# Level 1 = 0.75, Level 5 = 0.98 (fast kein Speedverlust)
-	return 0.70 + (lvl * 0.06)
+func _update_visuals(delta: float) -> void:
+	rotation.y = heading_angle
+	if visual_pivot:
+		visual_pivot.position.y = z_height
+		var pitch := clampf(-z_velocity * 0.035, -0.35, 0.35) if z_height > 0.05 else 0.0
+		visual_pivot.rotation.x = pitch
 
-# Input Readers (Human Players via MultiplayerInput Addon with InputMap Fallback)
-func _read_steer_input() -> float:
-	var mi = get_node_or_null("/root/MultiplayerInput")
-	if mi:
-		var move = mi.get_move_vector(truck_id)
-		if abs(move.x) > 0.05:
-			return move.x
-	var prefix = "p%d_" % (truck_id + 1)
-	var left = Input.get_action_strength(prefix + "steer_left")
-	var right = Input.get_action_strength(prefix + "steer_right")
-	return right - left
+	var wheel_spin := current_speed * delta * 1.4
+	for w in [wheel_fl, wheel_fr, wheel_bl, wheel_br]:
+		if w:
+			w.rotate_x(wheel_spin)
+	if wheel_fl:
+		wheel_fl.rotation.y = -steer_input_visual * 0.45
+	if wheel_fr:
+		wheel_fr.rotation.y = -steer_input_visual * 0.45
 
-func _read_gas_input() -> float:
-	var mi = get_node_or_null("/root/MultiplayerInput")
-	if mi:
-		var move = mi.get_move_vector(truck_id)
-		if move.y < -0.1:
-			return -move.y
-		if mi.is_action_pressed(truck_id, "gas") or mi.is_action_pressed(truck_id, "primary"):
-			return 1.0
-	var prefix = "p%d_" % (truck_id + 1)
-	return Input.get_action_strength(prefix + "gas")
+	if shadow_mesh:
+		var s_scale := clampf(1.0 - z_height * 0.12, 0.45, 1.0)
+		shadow_mesh.scale = Vector3(s_scale, 1.0, s_scale)
 
-func _read_brake_input() -> float:
-	var mi = get_node_or_null("/root/MultiplayerInput")
-	if mi:
-		var move = mi.get_move_vector(truck_id)
-		if move.y > 0.1:
-			return move.y
-		if mi.is_action_pressed(truck_id, "brake") or mi.is_action_pressed(truck_id, "tertiary"):
-			return 1.0
-	var prefix = "p%d_" % (truck_id + 1)
-	return Input.get_action_strength(prefix + "brake")
-
-func _read_nitro_input() -> bool:
-	var mi = get_node_or_null("/root/MultiplayerInput")
-	if mi:
-		if mi.is_action_just_pressed(truck_id, "nitro") or mi.is_action_just_pressed(truck_id, "secondary"):
-			return true
-	var prefix = "p%d_" % (truck_id + 1)
-	return Input.is_action_just_pressed(prefix + "nitro")
-
-# AI Waypoint Tracking
-func _calculate_ai_inputs() -> Dictionary:
-	if ai_waypoints.is_empty():
-		return {"steer": 0.0, "gas": 1.0, "nitro": false}
-		
-	var target = ai_waypoints[ai_waypoint_index]
-	var dist = global_position.distance_to(target)
-	if dist < 60.0:
-		ai_waypoint_index = (ai_waypoint_index + 1) % ai_waypoints.size()
-		target = ai_waypoints[ai_waypoint_index]
-		
-	var target_angle = (target - global_position).angle()
-	var angle_diff = wrapf(target_angle - heading_angle, -PI, PI)
-	
-	var steer = clamp(angle_diff * 2.2, -1.0, 1.0)
-	var gas = 1.0
-	if abs(angle_diff) > 1.0:
-		gas = 0.65 # In engen Haarnadelkurven leicht vom Gas gehen
-		
-	# Nitro auf geraden Streckenabschnitten zünden
-	var nitro = false
-	if abs(angle_diff) < 0.2 and dist > 200.0 and nitros_remaining > 0 and randf() < 0.015:
-		nitro = true
-		
-	return {"steer": steer, "gas": gas, "nitro": nitro}
+	if smoke_particles:
+		smoke_particles.emitting = (not is_race_frozen and z_height <= 0.05 and drift_velocity.length() > 8.0)
+	if nitro_particles:
+		nitro_particles.emitting = nitro_active

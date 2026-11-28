@@ -4,13 +4,27 @@ extends CanvasLayer
 signal next_race_requested()
 
 var target_truck: OffroadTruck
+var player_queue: Array[OffroadTruck] = []
+var queue_index: int = 0
 var cash_label: Label
 var status_label: Label
+var btn_next: Button
 
 var upgrade_labels: Dictionary = {}
 
 func setup_shop(truck: OffroadTruck) -> void:
+	player_queue = [truck]
+	queue_index = 0
 	target_truck = truck
+	_update_ui()
+
+func setup_shop_for_players(human_trucks: Array[OffroadTruck]) -> void:
+	if human_trucks.is_empty():
+		next_race_requested.emit()
+		return
+	player_queue = human_trucks
+	queue_index = 0
+	target_truck = player_queue[0]
 	_update_ui()
 
 func _ready() -> void:
@@ -103,12 +117,22 @@ func _ready() -> void:
 	panel.add_child(status_label)
 	
 	# Next Race Button
-	var btn_next = Button.new()
+	btn_next = Button.new()
 	btn_next.position = Vector2(300, 508)
 	btn_next.size = Vector2(200, 38)
 	btn_next.text = "🏁 START NEXT RACE"
-	btn_next.pressed.connect(func(): next_race_requested.emit())
+	btn_next.pressed.connect(_on_next_pressed)
 	panel.add_child(btn_next)
+
+func _on_next_pressed() -> void:
+	if queue_index + 1 < player_queue.size():
+		queue_index += 1
+		target_truck = player_queue[queue_index]
+		if status_label:
+			status_label.text = ""
+		_update_ui()
+	else:
+		next_race_requested.emit()
 
 func _buy_upgrade(key: String, price: int) -> void:
 	if not target_truck:
@@ -136,7 +160,10 @@ func _update_ui() -> void:
 	if not target_truck:
 		return
 	if cash_label:
-		cash_label.text = "DRIVER: %s  |  CASH: $%d" % [target_truck.truck_name, target_truck.cash]
+		var cname := target_truck.player_name if not target_truck.player_name.is_empty() else target_truck.truck_name
+		cash_label.text = "DRIVER (%d/%d): %s  |  CASH: $%d" % [queue_index + 1, maxi(1, player_queue.size()), cname, target_truck.cash]
+	if btn_next:
+		btn_next.text = "➡ NEXT DRIVER" if queue_index + 1 < player_queue.size() else "🏁 START NEXT RACE"
 	
 	for key in ["shocks", "tires", "accel", "top_speed"]:
 		if key in upgrade_labels:

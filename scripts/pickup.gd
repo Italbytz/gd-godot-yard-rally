@@ -1,70 +1,72 @@
 class_name OffroadPickup
-extends Area2D
+extends Area3D
+
+const OffroadConfig = preload("res://scripts/offroad_config.gd")
 
 enum PickupType {
 	CASH,
 	NITRO
 }
 
-@export var type: PickupType = PickupType.CASH
+var pickup_type: PickupType = PickupType.CASH
+var spin_time: float = 0.0
+var _visual_node: Node3D
 
-var visual_node: Node2D
-var bob_time: float = 0.0
-
-func _init(pickup_type: PickupType = PickupType.CASH) -> void:
-	type = pickup_type
+func _init(type: PickupType = PickupType.CASH) -> void:
+	pickup_type = type
 
 func _ready() -> void:
 	collision_layer = OffroadConfig.COLLISION_LAYER_PICKUPS
 	collision_mask = OffroadConfig.COLLISION_LAYER_TRUCKS
-	
-	var col = CollisionShape2D.new()
-	var circle = CircleShape2D.new()
-	circle.radius = 16.0
-	col.shape = circle
+
+	var col = CollisionShape3D.new()
+	var sphere = SphereShape3D.new()
+	sphere.radius = 1.25
+	col.shape = sphere
+	col.position = Vector3(0.0, 0.7, 0.0)
 	add_child(col)
-	
-	visual_node = Node2D.new()
-	add_child(visual_node)
-	_draw_visual()
-	
+
+	_setup_visuals()
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 
-func _draw_visual() -> void:
-	var base_poly = Polygon2D.new()
-	var points = PackedVector2Array()
-	var segments = 12
-	var rad = 14.0
-	for i in range(segments):
-		var angle = (float(i) / float(segments)) * TAU
-		points.append(Vector2(cos(angle) * rad, sin(angle) * rad))
-	base_poly.polygon = points
-	
-	if type == PickupType.CASH:
-		base_poly.color = Color(0.2, 0.85, 0.3) # Bright Green
+func _setup_visuals() -> void:
+	_visual_node = Node3D.new()
+	_visual_node.position = Vector3(0.0, 0.85, 0.0)
+	add_child(_visual_node)
+
+	var mi = MeshInstance3D.new()
+	var mat = StandardMaterial3D.new()
+	if pickup_type == PickupType.CASH:
+		var cyl = CylinderMesh.new()
+		cyl.top_radius = 0.65
+		cyl.bottom_radius = 0.65
+		cyl.height = 0.22
+		mi.mesh = cyl
+		mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		mat.albedo_color = Color(1.0, 0.85, 0.1)
+		mat.emission_enabled = true
+		mat.emission = Color(0.95, 0.75, 0.05)
+		mat.emission_energy_multiplier = 0.6
 	else:
-		base_poly.color = Color(0.95, 0.3, 0.2) # Nitro Red
-	visual_node.add_child(base_poly)
-	
-	# Icon Label
-	var lbl = Label.new()
-	lbl.position = Vector2(-10, -11)
-	lbl.size = Vector2(20, 20)
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.text = "$" if type == PickupType.CASH else "N"
-	lbl.add_theme_font_size_override("font_size", 14)
-	lbl.add_theme_color_override("font_color", Color.WHITE)
-	visual_node.add_child(lbl)
+		var cap = CapsuleMesh.new()
+		cap.radius = 0.42
+		cap.height = 1.15
+		mi.mesh = cap
+		mat.albedo_color = Color(0.15, 0.85, 1.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.1, 0.75, 1.0)
+		mat.emission_energy_multiplier = 0.9
+	mi.material_override = mat
+	_visual_node.add_child(mi)
 
 func _process(delta: float) -> void:
-	bob_time += delta * 4.0
-	if visual_node:
-		visual_node.position.y = sin(bob_time) * 3.0
-		visual_node.scale = Vector2.ONE * (1.0 + sin(bob_time * 2.0) * 0.1)
+	spin_time += delta
+	if _visual_node:
+		_visual_node.rotation.y += delta * 2.8
+		_visual_node.position.y = 0.85 + sin(spin_time * 4.0) * 0.2
 
-func _on_body_entered(body: Node2D) -> void:
+func _on_body_entered(body: Node3D) -> void:
 	if body.has_method("collect_pickup"):
-		body.collect_pickup(type)
+		body.collect_pickup(pickup_type)
 		queue_free()
