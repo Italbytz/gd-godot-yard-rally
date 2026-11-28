@@ -105,10 +105,10 @@ func _build_grid_map(rows: Array) -> void:
 					grid_map.set_cell_item(cell, ITEM_FINISH, ori_90)
 				"R":
 					grid_map.set_cell_item(cell, ITEM_RAMP, ori_90)
-					_add_ramp_trigger(_cell_to_world(x, z))
+					_add_ramp_trigger(_cell_to_world(x, z), true)
 				"r":
 					grid_map.set_cell_item(cell, ITEM_RAMP, ori_0)
-					_add_ramp_trigger(_cell_to_world(x, z))
+					_add_ramp_trigger(_cell_to_world(x, z), false)
 				"1":
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_neg90)
 				"2":
@@ -146,7 +146,7 @@ func _build_spawn_and_waypoints(data: Dictionary) -> void:
 	for ps in data["pickup_cells"]:
 		pickup_spots.append(_cell_to_world(ps.x, ps.y))
 
-func _add_ramp_trigger(world_pos: Vector3) -> void:
+func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	var area = Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = OffroadConfig.COLLISION_LAYER_TRUCKS
@@ -161,6 +161,39 @@ func _add_ramp_trigger(world_pos: Vector3) -> void:
 			b.launch_ramp()
 	)
 	add_child(area)
+
+	# Deutlich sichtbare 3D-Sprungschanze (Holz-/Warn-Rampenkeil + Pfeilstreifen)
+	var ramp_vis = Node3D.new()
+	ramp_vis.position = world_pos + Vector3(0.0, 0.05, 0.0)
+	ramp_vis.rotation.y = 0.0 if is_east_west else PI * 0.5
+
+	var base_mi = MeshInstance3D.new()
+	var prism = PrismMesh.new()
+	prism.left_to_right = 0.5
+	prism.size = Vector3(4.6, 0.9, 6.2)
+	base_mi.mesh = prism
+	base_mi.position = Vector3(0.0, 0.45, 0.0)
+	var rmat = StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.85, 0.52, 0.16)
+	rmat.roughness = 0.75
+	base_mi.material_override = rmat
+	ramp_vis.add_child(base_mi)
+
+	for stripe_z in [-1.8, 0.0, 1.8]:
+		var stripe = MeshInstance3D.new()
+		var sbox = BoxMesh.new()
+		sbox.size = Vector3(4.7, 0.08, 0.75)
+		stripe.mesh = sbox
+		stripe.position = Vector3(0.0, 0.52, stripe_z)
+		var smat = StandardMaterial3D.new()
+		smat.albedo_color = Color(1.0, 0.9, 0.15)
+		smat.emission_enabled = true
+		smat.emission = Color(0.95, 0.8, 0.1)
+		smat.emission_energy_multiplier = 0.45
+		stripe.material_override = smat
+		ramp_vis.add_child(stripe)
+
+	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
 	for mc in data["mud_cells"]:

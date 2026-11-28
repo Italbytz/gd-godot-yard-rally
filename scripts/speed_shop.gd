@@ -1,6 +1,9 @@
 class_name OffroadSpeedShop
 extends CanvasLayer
 
+const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
+const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
+
 signal next_race_requested()
 
 var target_truck: OffroadTruck
@@ -11,12 +14,14 @@ var status_label: Label
 var btn_next: Button
 
 var upgrade_labels: Dictionary = {}
+var focus_buttons: Array[Button] = []
 
 func setup_shop(truck: OffroadTruck) -> void:
 	player_queue = [truck]
 	queue_index = 0
 	target_truck = truck
 	_update_ui()
+	_grab_initial_focus()
 
 func setup_shop_for_players(human_trucks: Array[OffroadTruck]) -> void:
 	if human_trucks.is_empty():
@@ -26,6 +31,11 @@ func setup_shop_for_players(human_trucks: Array[OffroadTruck]) -> void:
 	queue_index = 0
 	target_truck = player_queue[0]
 	_update_ui()
+	_grab_initial_focus()
+
+func _grab_initial_focus() -> void:
+	if not focus_buttons.is_empty() and is_instance_valid(focus_buttons[0]):
+		focus_buttons[0].call_deferred("grab_focus")
 
 func _ready() -> void:
 	layer = 20
@@ -38,6 +48,7 @@ func _ready() -> void:
 	var panel = Panel.new()
 	panel.position = Vector2(240, 80)
 	panel.size = Vector2(800, 560)
+	panel.theme = CouchTheme.build()
 	overlay.add_child(panel)
 	
 	# Title
@@ -106,6 +117,7 @@ func _ready() -> void:
 		var price = item["price"]
 		btn.pressed.connect(func(): _buy_upgrade(key, price))
 		panel.add_child(btn)
+		focus_buttons.append(btn)
 		
 	# Status Toast Label
 	status_label = Label.new()
@@ -123,6 +135,24 @@ func _ready() -> void:
 	btn_next.text = "🏁 START NEXT RACE"
 	btn_next.pressed.connect(_on_next_pressed)
 	panel.add_child(btn_next)
+	focus_buttons.append(btn_next)
+
+	CouchNav.wire_vertical_focus(focus_buttons, true)
+	_grab_initial_focus()
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_A and not event.is_action("ui_accept"):
+			var vp := get_viewport()
+			if vp and CouchNav.activate_focused(vp):
+				vp.set_input_as_handled()
+		elif event.button_index == JOY_BUTTON_START:
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
+			_on_next_pressed()
 
 func _on_next_pressed() -> void:
 	if queue_index + 1 < player_queue.size():
@@ -131,6 +161,7 @@ func _on_next_pressed() -> void:
 		if status_label:
 			status_label.text = ""
 		_update_ui()
+		_grab_initial_focus()
 	else:
 		next_race_requested.emit()
 
