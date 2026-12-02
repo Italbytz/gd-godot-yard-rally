@@ -320,6 +320,12 @@ func _physics_process(delta: float) -> void:
 			OffroadConfig.SurfaceType.GRASS:
 				surface_drag = minf(0.92, 0.58 + tire_offroad_bonus)
 				surface_grip_mult = 0.68
+			OffroadConfig.SurfaceType.SNOW:
+				surface_drag = minf(0.95, OffroadConfig.SNOW_SPEED_MULT + tire_offroad_bonus * 0.4)
+				surface_grip_mult = OffroadConfig.SNOW_GRIP_MULT
+			OffroadConfig.SurfaceType.ICE:
+				surface_drag = OffroadConfig.ICE_SPEED_MULT
+				surface_grip_mult = OffroadConfig.ICE_GRIP_MULT
 
 	# Mode-specific handling multipliers (offroad / rally / sprint / badlands)
 	var m_speed := 1.0

@@ -16,7 +16,9 @@ enum SurfaceType {
 	ASPHALT,
 	WASTELAND,
 	OIL,
-	GRASS
+	GRASS,
+	SNOW,
+	ICE
 }
 
 const ASPHALT_SPEED_MULT: float = 1.22
@@ -24,6 +26,10 @@ const ASPHALT_GRIP_MULT: float = 1.15
 const WASTELAND_SPEED_MULT: float = 1.08
 const WASTELAND_GRIP_MULT: float = 0.90
 const OIL_GRIP_MULT: float = 0.08
+const SNOW_SPEED_MULT: float = 0.86
+const SNOW_GRIP_MULT: float = 0.42
+const ICE_SPEED_MULT: float = 0.96
+const ICE_GRIP_MULT: float = 0.14
 
 # --- Badlands Weapons ---
 const BADLANDS_STARTING_AMMO: int = 5

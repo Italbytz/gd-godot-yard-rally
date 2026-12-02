@@ -625,6 +625,10 @@ func _build_surface_zones(data: Dictionary) -> void:
 		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col, show_vis)
 	for oc in data.get("oil_cells", []):
 		_create_surface_zone(_cell_to_world(oc.x, oc.y), OffroadConfig.SurfaceType.OIL, oil_col, show_vis)
+	for sc in data.get("snow_cells", []):
+		_create_surface_zone(_cell_to_world(sc.x, sc.y), OffroadConfig.SurfaceType.SNOW, Color(0.88, 0.92, 0.96, 0.6), show_vis)
+	for ic in data.get("ice_cells", []):
+		_create_surface_zone(_cell_to_world(ic.x, ic.y), OffroadConfig.SurfaceType.ICE, Color(0.68, 0.86, 0.96, 0.6), show_vis)
 	for gc in data.get("grass_cells", []):
 		_create_surface_zone(_cell_to_world(gc.x, gc.y), OffroadConfig.SurfaceType.GRASS, Color(0.2, 0.45, 0.2, 0.6), false)
 

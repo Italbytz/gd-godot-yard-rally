@@ -21,12 +21,12 @@ const GR_PALETTE: Array = [
 	[Color(0.76, 0.68, 0.42), OffroadConfig.SurfaceType.DIRT],      # 4: Sand
 	[Color(0.45, 0.37, 0.31), OffroadConfig.SurfaceType.MUD],       # 5: Mud
 	[Color(0.32, 0.24, 0.18), OffroadConfig.SurfaceType.MUD],       # 6: Dark Mud / Ruts
-	[Color(0.88, 0.92, 0.96), OffroadConfig.SurfaceType.MUD],       # 7: Snow
+	[Color(0.88, 0.92, 0.96), OffroadConfig.SurfaceType.SNOW],      # 7: Snow
 	[Color(0.88, 0.88, 0.88), OffroadConfig.SurfaceType.ASPHALT],   # 8: White line/curb
 	[Color(0.82, 0.18, 0.16), OffroadConfig.SurfaceType.ASPHALT],   # 9: Red curb
 	[Color(0.90, 0.78, 0.18), OffroadConfig.SurfaceType.ASPHALT],   # 10: Yellow line
 	[Color(0.16, 0.17, 0.19), OffroadConfig.SurfaceType.ASPHALT],   # 11: Dark tarmac
-	[Color(0.68, 0.86, 0.96), OffroadConfig.SurfaceType.OIL],       # 12: Ice
+	[Color(0.68, 0.86, 0.96), OffroadConfig.SurfaceType.ICE],       # 12: Ice
 	[Color(0.18, 0.36, 0.15), OffroadConfig.SurfaceType.DIRT],      # 13: Dark grass
 	[Color(0.06, 0.05, 0.08), OffroadConfig.SurfaceType.OIL],       # 14: Oil
 	[Color(0.18, 0.52, 0.82), OffroadConfig.SurfaceType.WATER],     # 15: Water
@@ -141,10 +141,14 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	var water_votes: Array[int] = []
 	var oil_votes: Array[int] = []
 	var grass_votes: Array[int] = []
+	var snow_votes: Array[int] = []
+	var ice_votes: Array[int] = []
 	mud_votes.resize(surf_grid_w * surf_grid_h)
 	water_votes.resize(surf_grid_w * surf_grid_h)
 	oil_votes.resize(surf_grid_w * surf_grid_h)
 	grass_votes.resize(surf_grid_w * surf_grid_h)
+	snow_votes.resize(surf_grid_w * surf_grid_h)
+	ice_votes.resize(surf_grid_w * surf_grid_h)
 
 	var pixel_idx := 0
 	var total_pixels := LANDMAP_SIZE * LANDMAP_SIZE
@@ -194,6 +198,10 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				water_votes[cell_i] += 1
 			elif stype == OffroadConfig.SurfaceType.OIL:
 				oil_votes[cell_i] += 1
+			elif stype == OffroadConfig.SurfaceType.SNOW:
+				snow_votes[cell_i] += 1
+			elif stype == OffroadConfig.SurfaceType.ICE:
+				ice_votes[cell_i] += 1
 			elif col_idx in [2, 13]:
 				grass_votes[cell_i] += 1
 			pixel_idx += 1
@@ -409,6 +417,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	var water_cells: Array = []
 	var oil_cells: Array = []
 	var grass_cells: Array = []
+	var snow_cells: Array = []
+	var ice_cells: Array = []
 	for gz in range(surf_grid_h):
 		for gx in range(surf_grid_w):
 			var idx := gz * surf_grid_w + gx
@@ -416,14 +426,18 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				water_cells.append(Vector2(gx, gz))
 			elif oil_votes[idx] > 350:
 				oil_cells.append(Vector2(gx, gz))
+			elif ice_votes[idx] > 350:
+				ice_cells.append(Vector2(gx, gz))
 			elif mud_votes[idx] > 450:
 				mud_cells.append(Vector2(gx, gz))
+			elif snow_votes[idx] > 900:
+				snow_cells.append(Vector2(gx, gz))
 			elif grass_votes[idx] > 1800:
 				grass_cells.append(Vector2(gx, gz))
 
 	var detected_mode := "sprint" if (tarmac_px > gravel_mud_px * 1.4 and tarmac_px > 18000 and snow_ice_px < 20000) else "rally"
 	var detected_biome := "snow" if snow_ice_px > 28000 else ("desert" if sand_px > 45000 else "temperate")
-	var default_surf := OffroadConfig.SurfaceType.ASPHALT if detected_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
+	var default_surf := OffroadConfig.SurfaceType.ASPHALT if detected_mode == "sprint" else (OffroadConfig.SurfaceType.SNOW if detected_biome == "snow" else OffroadConfig.SurfaceType.DIRT)
 
 	return {
 		"id": -1,
@@ -453,6 +467,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"water_cells": water_cells,
 		"oil_cells": oil_cells,
 		"grass_cells": grass_cells,
+		"snow_cells": snow_cells,
+		"ice_cells": ice_cells,
 		"tire_stacks": tire_stacks,
 		"gr_entities": gr_entities,
 		"deep_water_points": deep_water_points,
