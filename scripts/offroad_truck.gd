@@ -46,6 +46,7 @@ var z_velocity: float = 0.0
 # Surface State
 var base_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 var current_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
+var _in_water: bool = false
 
 # Nitro & Badlands Weapon State
 var nitro_active: bool = false
@@ -83,6 +84,7 @@ var wheel_bl: Node3D
 var wheel_br: Node3D
 var smoke_particles: GPUParticles3D
 var nitro_particles: GPUParticles3D
+var splash_particles: GPUParticles3D
 
 # AI Navigation
 var ai_waypoints: Array[Vector3] = []
@@ -169,6 +171,16 @@ func _setup_visuals() -> void:
 	nitro_particles.position = Vector3(0.0, 0.35, -1.1)
 	nitro_particles.emitting = false
 	visual_pivot.add_child(nitro_particles)
+
+	splash_particles = _create_particles(Color(0.65, 0.88, 1.0, 0.85), 0.42, 26)
+	splash_particles.position = Vector3(0.0, 0.18, -0.4)
+	var splash_mat := splash_particles.process_material as ParticleProcessMaterial
+	splash_mat.direction = Vector3(0.0, 0.9, -0.4)
+	splash_mat.spread = 48.0
+	splash_mat.initial_velocity_min = 2.5
+	splash_mat.initial_velocity_max = 5.5
+	splash_mat.gravity = Vector3(0.0, -9.8, 0.0)
+	visual_pivot.add_child(splash_particles)
 
 func _create_particles(col: Color, pscale: float, amount: int) -> GPUParticles3D:
 	var p = GPUParticles3D.new()
@@ -280,10 +292,12 @@ func _physics_process(delta: float) -> void:
 	var surface_drag := 1.0
 	var surface_grip_mult := 1.0
 	var tire_offroad_bonus := float(upgrades.get("tires", 1) - 1) * 0.06
+	_in_water = false
 	if z_height <= 0.05:
 		var effective_surface := current_surface
 		if track_ref != null and track_ref.has_method("is_water_at") and track_ref.is_water_at(global_position):
 			effective_surface = OffroadConfig.SurfaceType.WATER
+		_in_water = (effective_surface == OffroadConfig.SurfaceType.WATER)
 		match effective_surface:
 			OffroadConfig.SurfaceType.MUD:
 				surface_drag = minf(0.96, 0.58 + tire_offroad_bonus)
@@ -663,3 +677,5 @@ func _update_visuals(delta: float) -> void:
 		smoke_particles.emitting = (not is_race_frozen and z_height <= 0.05 and drift_velocity.length() > 8.0)
 	if nitro_particles:
 		nitro_particles.emitting = nitro_active
+	if splash_particles:
+		splash_particles.emitting = (not is_race_frozen and _in_water and absf(current_speed) > 1.5)
