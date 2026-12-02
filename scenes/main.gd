@@ -18,7 +18,7 @@ const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
 const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeMatchOverOverlay = preload("res://addons/arcade_ui/arcade_match_over_overlay.gd")
-const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
+const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
 const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
 
 enum GamePhase {
@@ -64,7 +64,8 @@ var ui_pause_overlay: ArcadePauseOverlay
 var ui_match_over_overlay: ArcadeMatchOverOverlay
 var ui_name_modal: ArcadeNameModal
 var ui_touch_overlay: ArcadeTouchOverlay
-var couch_lb: ArcadeLeaderboard
+var couch_lb: ArcadeRankings
+var rankings_eternal := false
 
 func _ready() -> void:
 	_setup_environment()
@@ -155,7 +156,7 @@ func _setup_couch_ui() -> void:
 	ui_canvas.layer = 30
 	add_child(ui_canvas)
 
-	couch_lb = ArcadeLeaderboard.new("super_offroad")
+	couch_lb = ArcadeRankings.new("super_offroad")
 
 	ui_shell = ArcadeMenuShell.new("SUPER OFF ROAD 3D")
 	ui_shell.auto_lobby_music = false
@@ -250,9 +251,12 @@ func _setup_couch_ui() -> void:
 	extra_box.add_child(lb_row)
 
 	ui_leaderboard_btn = Button.new()
-	ui_leaderboard_btn.text = "REFRESH LEADERBOARD"
+	ui_leaderboard_btn.text = "ANSICHT: HIGHSCORES"
 	ui_leaderboard_btn.custom_minimum_size = Vector2(220, 40)
-	ui_leaderboard_btn.pressed.connect(_refresh_leaderboard_text)
+	ui_leaderboard_btn.pressed.connect(func():
+		rankings_eternal = not rankings_eternal
+		_refresh_leaderboard_text()
+	)
 	lb_row.add_child(ui_leaderboard_btn)
 
 	var lb_reset := Button.new()
@@ -391,6 +395,7 @@ func _update_menu_summary() -> void:
 
 func _refresh_leaderboard_text() -> void:
 	if ui_shell and couch_lb:
+		ui_leaderboard_btn.text = "ANSICHT: EWIG" if rankings_eternal else "ANSICHT: HIGHSCORES"
 		var lb_box := ui_shell.extra_box.find_child("LbBox", true, false) as VBoxContainer
 		if lb_box == null:
 			var lb_scroll := ScrollContainer.new()
@@ -405,7 +410,7 @@ func _refresh_leaderboard_text() -> void:
 			lb_scroll.add_child(lb_box)
 		if ui_leaderboard_label:
 			ui_leaderboard_label.visible = false
-		couch_lb.populate_view(lb_box, "Pkt", 8)
+		couch_lb.populate_view(lb_box, "wins", {"wins": "SIEGE", "points": "PUNKTE", "races": "RENNEN"}, rankings_eternal, -1, "points")
 
 func _enter_lobby() -> void:
 	current_phase = GamePhase.LOBBY
@@ -631,12 +636,8 @@ func _show_match_over() -> void:
 
 	var winner: OffroadTruck = active[0] if not active.is_empty() else trucks[0]
 	if couch_lb:
-		var active_names: Array[String] = []
-		var score_by_name: Dictionary = {}
 		for t in active:
-			active_names.append(t.player_name)
-			score_by_name[t.player_name] = series_points.get(t.truck_id, 0)
-		couch_lb.record_match(active_names, [winner.player_name], grand_prix_races > 1, score_by_name)
+			couch_lb.record_result(t.player_name, {"wins": int(t == winner), "points": int(series_points.get(t.truck_id, 0)), "races": current_gp_race})
 		_refresh_leaderboard_text()
 
 	var lines: Array[String] = []

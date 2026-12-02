@@ -174,6 +174,18 @@ func _test_main_orchestration() -> bool:
 	assert(game.current_phase == MainOffroadGame.GamePhase.LOBBY)
 	game._start_series()
 	assert(game.current_phase == MainOffroadGame.GamePhase.WARMUP)
+	game.couch_lb = load("res://addons/arcade_ui/arcade_rankings.gd").new("test_offroad_%d" % Time.get_ticks_usec())
+	var active: Array = game._get_active_trucks()
+	for truck in active:
+		game.series_points[truck.truck_id] = 0
+	game.series_points[active[0].truck_id] = 10
+	game._show_match_over()
+	var entries: Array = game.couch_lb.get_entries("wins", false)
+	var ranking_ok: bool = entries.size() == active.size() and entries[0]["name"] == active[0].player_name and entries[0]["stats"]["wins"] == 1 and entries[0]["stats"]["points"] == 10
+	game.couch_lb.reset_all()
 	game.free()
+	if not ranking_ok:
+		push_error("Offroad rankings must record the series winner and points.")
+		return false
 	print("  -> OK.")
 	return true

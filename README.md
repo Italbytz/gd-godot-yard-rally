@@ -1,5 +1,7 @@
 # Super Off Road (1989) Arcade Remake & Prototype in Godot 4
 
+Die Arcade-Ansichten zeigen einzelne Serienergebnisse und eine ewige Rangliste nach Siegen mit Serienpunkten und Rennen. Beide beginnen neu; alte Daten bleiben erhalten.
+
 > **Educational Game Development Prototype**  
 > **Original Arcade Classic:** *Ivan "Ironman" Stewart's Super Off Road* (Leland Corp, 1989)  
 > **Engine:** Godot Engine 4 (GDScript, Forward Plus / Mobile)  
