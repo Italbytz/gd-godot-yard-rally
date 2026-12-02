@@ -301,13 +301,13 @@ func _build_grid_map(rows: Array) -> void:
 					grid_map.set_cell_item(cell, ITEM_RAMP, ori_0)
 					_add_ramp_trigger(_cell_to_world(x, z), false)
 				"1":
-					grid_map.set_cell_item(cell, ITEM_CORNER, ori_neg90)
-				"2":
-					grid_map.set_cell_item(cell, ITEM_CORNER, ori_180)
-				"3":
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_90)
-				"4":
+				"2":
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_0)
+				"3":
+					grid_map.set_cell_item(cell, ITEM_CORNER, ori_neg90)
+				"4":
+					grid_map.set_cell_item(cell, ITEM_CORNER, ori_180)
 				_:
 					var deco := ITEM_EMPTY
 					if (x == 0 or x == row_str.length() - 1 or z == 0 or z == rows.size() - 1):
@@ -315,10 +315,6 @@ func _build_grid_map(rows: Array) -> void:
 					elif ((x + z) % 4 == 0):
 						deco = ITEM_TENTS
 					grid_map.set_cell_item(cell, deco, ori_0)
-			if arena_mode == "sprint" and ch in ["-", "|", "1", "2", "3", "4"]:
-				_add_asphalt_overlay(x, z, ch)
-			elif arena_mode == "badlands" and ch in ["-", "|", "1", "2", "3", "4"]:
-				_add_wasteland_overlay(x, z, ch)
 
 	# Äußeren Rand des 16:9-Bildschirms nahtlos mit Kenney-Umgebungs-Tiles füllen
 	var pad_x := 4
