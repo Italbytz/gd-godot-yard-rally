@@ -48,7 +48,9 @@ func _apply_arena_metadata(data: Dictionary) -> void:
 	arena_name = data["name"]
 	arena_description = data["desc"]
 	arena_mode = str(data.get("mode", "offroad"))
-	if arena_mode == "sprint":
+	if data.has("default_surface"):
+		default_surface = data["default_surface"]
+	elif arena_mode == "sprint":
 		default_surface = OffroadConfig.SurfaceType.ASPHALT
 	elif arena_mode == "badlands":
 		default_surface = OffroadConfig.SurfaceType.WASTELAND
@@ -74,8 +76,10 @@ func _build_from_definition(type: int) -> void:
 		_build_generally_track(data)
 	elif arena_mode == "sprint":
 		_build_grid_map(rows)
+		_build_grid_scenery(rows)
 	else:
 		_build_procedural_track(rows)
+		_build_grid_scenery(rows)
 	_build_spawn_and_waypoints(data)
 	_build_surface_zones(data)
 	_build_tire_stacks(data)
@@ -629,11 +633,6 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 	area.add_child(col)
 
 	if show_visual:
-		var patch = MeshInstance3D.new()
-		var plane = BoxMesh.new()
-		plane.size = Vector3(6.8, 0.06, 6.8)
-		patch.mesh = plane
-		patch.position = world_pos + Vector3(0.0, 0.04, 0.0)
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = color
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -644,8 +643,22 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 			mat.roughness = 0.2
 		else:
 			mat.roughness = 0.95
-		patch.material_override = mat
-		add_child(patch)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(Vector2i(int(world_pos.x * 10.0), int(world_pos.z * 10.0)))
+		for lobe in range(3):
+			var patch = MeshInstance3D.new()
+			var cyl = CylinderMesh.new()
+			var rad := rng.randf_range(2.2, 3.4)
+			cyl.top_radius = rad
+			cyl.bottom_radius = rad
+			cyl.height = 0.05
+			patch.mesh = cyl
+			patch.scale = Vector3(rng.randf_range(0.85, 1.2), 1.0, rng.randf_range(0.85, 1.2))
+			var off_x := 0.0 if lobe == 0 else rng.randf_range(-1.4, 1.4)
+			var off_z := 0.0 if lobe == 0 else rng.randf_range(-1.4, 1.4)
+			patch.position = world_pos + Vector3(off_x, 0.038 + lobe * 0.002, off_z)
+			patch.material_override = mat
+			add_child(patch)
 
 	area.body_entered.connect(func(b):
 		if b is OffroadTruck:
@@ -1011,6 +1024,30 @@ func _spawn_generally_water_blockers(points: Array) -> void:
 		col.position = (wp as Vector3) + Vector3(0.0, 1.5, 0.0)
 		wbody.add_child(col)
 	add_child(wbody)
+
+func _build_grid_scenery(rows: Array) -> void:
+	var entities: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(arena_name)
+	for gz in range(rows.size()):
+		var row_str: String = rows[gz]
+		for gx in range(row_str.length()):
+			if row_str[gx] != ".":
+				continue
+			# Place 1-2 props inside empty '.' cells (away from road borders)
+			var count := 2 if rng.randf() < 0.45 else 1
+			for _p in range(count):
+				var wx := (float(gx) + rng.randf_range(0.25, 0.75)) * OffroadConfig.TILE_SIZE
+				var wz := (float(gz) + rng.randf_range(0.25, 0.75)) * OffroadConfig.TILE_SIZE
+				var etype := "tree"
+				if arena_mode == "sprint":
+					etype = "grandstand" if rng.randf() < 0.28 else ("bush" if rng.randf() < 0.55 else "tree")
+				elif arena_mode == "badlands":
+					etype = "wall" if rng.randf() < 0.55 else "house"
+				else:
+					etype = "bush" if rng.randf() < 0.35 else "tree"
+				entities.append({"type": etype, "pos": Vector3(wx, 0.0, wz)})
+	_spawn_generally_entities(entities)
 
 func _build_tire_mark_overlay() -> void:
 	var w := maxi(64, grid_width * MARK_TEX_SCALE)

@@ -27,12 +27,16 @@ enum ArenaType {
 	SPRINT_LONG_CIRCUIT,
 	BADLANDS_CANYON,
 	BADLANDS_REACTOR,
-	BADLANDS_WASTELAND
+	BADLANDS_WASTELAND,
+	SPLINE_ALPINE_RALLY,
+	SPLINE_GP_HAIRPINS
 }
 
 const GenerallyTrkLoader = preload("res://scripts/generally_trk_loader.gd")
+const SplineTrackBuilder = preload("res://scripts/spline_track_builder.gd")
 
 static var _custom_arenas: Array[Dictionary] = []
+static var _spline_cache: Dictionary = {}
 
 static func reload_custom_tracks(extra_dirs: Array[String] = []) -> int:
 	_custom_arenas = GenerallyTrkLoader.load_from_dirs(extra_dirs)
@@ -412,6 +416,42 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				"tire_stacks": [Vector2(1.3, 1.3), Vector2(5.75, 3.25), Vector2(10.7, 2.7)],
 				"pickup_cells": [Vector2(6.0, 4.0), Vector2(9.5, 3.0), Vector2(5.0, 1.0), Vector2(1.0, 4.0)]
 			}
+		ArenaType.SPLINE_ALPINE_RALLY:
+			if not _spline_cache.has(ArenaType.SPLINE_ALPINE_RALLY):
+				var d := SplineTrackBuilder.build_track({
+					"name": "ALPINE SPLINE RALLY",
+					"desc": "Glatte 16:9-Spline-Rallyestrecke mit weichen S-Kurven und dichtem Tannenwald.",
+					"theme": "offroad",
+					"road_half_width": 5.6,
+					"control_points": [
+						Vector2(55.0, 58.0), Vector2(90.0, 56.0), Vector2(96.0, 34.0),
+						Vector2(76.0, 26.0), Vector2(72.0, 12.0), Vector2(36.0, 14.0),
+						Vector2(16.0, 24.0), Vector2(20.0, 52.0)
+					],
+					"mud_cells": [Vector2(7.0, 2.0), Vector2(2.0, 4.0)],
+					"tire_stacks": [Vector2(8.6, 5.1), Vector2(6.8, 1.3), Vector2(1.9, 2.4)]
+				})
+				d["id"] = ArenaType.SPLINE_ALPINE_RALLY
+				_spline_cache[ArenaType.SPLINE_ALPINE_RALLY] = d
+			return _spline_cache[ArenaType.SPLINE_ALPINE_RALLY]
+		ArenaType.SPLINE_GP_HAIRPINS:
+			if not _spline_cache.has(ArenaType.SPLINE_GP_HAIRPINS):
+				var d := SplineTrackBuilder.build_track({
+					"name": "VELODROME SPLINE GP",
+					"desc": "Fließender Asphalt-Grand-Prix mit weichen Curbs, Haarnadeln und Ölflecken.",
+					"theme": "sprint",
+					"road_half_width": 5.8,
+					"control_points": [
+						Vector2(55.0, 58.0), Vector2(94.0, 56.0), Vector2(94.0, 16.0),
+						Vector2(66.0, 14.0), Vector2(54.0, 34.0), Vector2(34.0, 14.0),
+						Vector2(14.0, 20.0), Vector2(16.0, 54.0)
+					],
+					"oil_cells": [Vector2(5.0, 3.0)],
+					"tire_stacks": [Vector2(8.8, 1.6), Vector2(3.3, 1.5), Vector2(1.7, 5.0)]
+				})
+				d["id"] = ArenaType.SPLINE_GP_HAIRPINS
+				_spline_cache[ArenaType.SPLINE_GP_HAIRPINS] = d
+			return _spline_cache[ArenaType.SPLINE_GP_HAIRPINS]
 		_:
 			# OVAL_CLASSIC
 			return {

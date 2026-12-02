@@ -42,13 +42,21 @@ func _test_config() -> bool:
 	return true
 
 func _test_track_definitions() -> bool:
-	print("[2/10] TrackDefinition 12 GridMap Arenas (6 Offroad + 3 Super Sprint + 3 Badlands)...")
-	assert(TrackDefinition.get_arena_count() == 12)
-	for i in range(TrackDefinition.get_arena_count()):
+	print("[2/10] TrackDefinition 14 Arenas (7 Offroad + 4 Super Sprint + 3 Badlands)...")
+	assert(TrackDefinition.get_arena_count() >= 14)
+	for i in range(14):
 		var data := TrackDefinition.get_arena_data(i)
 		assert(data.has("grid") and data["grid"].size() >= 5)
-		assert(data["waypoints_grid"].size() >= 8)
-		assert(data["checkpoints_grid"].size() == 4)
+		assert(data.get("waypoints_grid", data.get("waypoints_world", [])).size() >= 8)
+		assert(data.get("checkpoints_grid", data.get("checkpoints_world", [])).size() == 4)
+		# Validate that every grid waypoint lies on a valid road cell
+		if data.has("waypoints_grid") and str(data.get("mode", "offroad")) != "generally":
+			var rows: Array = data["grid"]
+			for wp: Vector2 in data["waypoints_grid"]:
+				var gx := clampi(int(round(wp.x)), 0, rows[0].length() - 1)
+				var gz := clampi(int(round(wp.y)), 0, rows.size() - 1)
+				var ch: String = rows[gz][gx]
+				assert(ch != ".")
 		var track := StadiumTrack.new(i)
 		root.add_child(track)
 		track._ready()
@@ -192,9 +200,9 @@ func _test_main_orchestration() -> bool:
 	game.ui_arena_picker.action_pressed.emit("order")
 	assert(game.random_arena_order == true)
 	game.ui_arena_picker.set_filter("Super Sprint")
-	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 4)
 	game.ui_arena_picker.set_filter("Offroad")
-	assert(game.ui_arena_picker.get_filtered_arenas().size() == 6)
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 7)
 	game.ui_arena_picker.set_filter("Badlands")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
 	game.ui_arena_picker.set_filter("ALLE")
@@ -258,8 +266,9 @@ func _test_generally_trk_import() -> bool:
 	assert(parsed["tire_stacks"].size() == 1)
 
 	TrackDefinition._custom_arenas = [parsed]
-	assert(TrackDefinition.get_arena_count() == 13)
-	var tr := StadiumTrack.new(12)
+	var base_cnt := TrackDefinition.ArenaType.size()
+	assert(TrackDefinition.get_arena_count() == base_cnt + 1)
+	var tr := StadiumTrack.new(base_cnt)
 	root.add_child(tr)
 	tr._ready()
 	assert(tr.get_node_or_null("GenerallyLandmap") != null)
