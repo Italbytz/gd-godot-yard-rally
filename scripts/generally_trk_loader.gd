@@ -14,21 +14,21 @@ const LANDMAP_SIZE := 512
 
 # GeneRally 16-color landmap palette -> [Color, SurfaceType]
 const GR_PALETTE: Array = [
-	[Color(0.26, 0.48, 0.22), OffroadConfig.SurfaceType.DIRT],      # 0: Grass
+	[Color(0.34, 0.35, 0.37), OffroadConfig.SurfaceType.ASPHALT],   # 0: Light Tarmac
 	[Color(0.24, 0.25, 0.27), OffroadConfig.SurfaceType.ASPHALT],   # 1: Tarmac
-	[Color(0.46, 0.34, 0.20), OffroadConfig.SurfaceType.DIRT],      # 2: Dirt/Gravel
-	[Color(0.76, 0.68, 0.42), OffroadConfig.SurfaceType.DIRT],      # 3: Sand
-	[Color(0.28, 0.18, 0.10), OffroadConfig.SurfaceType.MUD],       # 4: Mud
-	[Color(0.88, 0.92, 0.96), OffroadConfig.SurfaceType.MUD],       # 5: Snow
-	[Color(0.68, 0.86, 0.96), OffroadConfig.SurfaceType.OIL],       # 6: Ice (low grip)
-	[Color(0.06, 0.05, 0.08), OffroadConfig.SurfaceType.OIL],       # 7: Oil
+	[Color(0.28, 0.50, 0.20), OffroadConfig.SurfaceType.DIRT],      # 2: Grass
+	[Color(0.66, 0.56, 0.42), OffroadConfig.SurfaceType.DIRT],      # 3: Gravel / Dirt
+	[Color(0.76, 0.68, 0.42), OffroadConfig.SurfaceType.DIRT],      # 4: Sand
+	[Color(0.45, 0.37, 0.31), OffroadConfig.SurfaceType.MUD],       # 5: Mud
+	[Color(0.32, 0.24, 0.18), OffroadConfig.SurfaceType.MUD],       # 6: Dark Mud / Ruts
+	[Color(0.88, 0.92, 0.96), OffroadConfig.SurfaceType.MUD],       # 7: Snow
 	[Color(0.88, 0.88, 0.88), OffroadConfig.SurfaceType.ASPHALT],   # 8: White line/curb
 	[Color(0.82, 0.18, 0.16), OffroadConfig.SurfaceType.ASPHALT],   # 9: Red curb
 	[Color(0.90, 0.78, 0.18), OffroadConfig.SurfaceType.ASPHALT],   # 10: Yellow line
 	[Color(0.16, 0.17, 0.19), OffroadConfig.SurfaceType.ASPHALT],   # 11: Dark tarmac
-	[Color(0.36, 0.37, 0.39), OffroadConfig.SurfaceType.ASPHALT],   # 12: Light tarmac
+	[Color(0.68, 0.86, 0.96), OffroadConfig.SurfaceType.OIL],       # 12: Ice
 	[Color(0.18, 0.36, 0.15), OffroadConfig.SurfaceType.DIRT],      # 13: Dark grass
-	[Color(0.55, 0.42, 0.26), OffroadConfig.SurfaceType.DIRT],      # 14: Light dirt
+	[Color(0.06, 0.05, 0.08), OffroadConfig.SurfaceType.OIL],       # 14: Oil
 	[Color(0.18, 0.52, 0.82), OffroadConfig.SurfaceType.WATER],     # 15: Water
 ]
 
@@ -119,7 +119,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	var pos := 8 # 4 bytes header + 4 bytes unknown0
 	var world_size := maxi(25, int(bytes[pos]))
 	pos += 1
-	var _water_level := int(bytes[pos])
+	var water_level := int(bytes[pos])
 	pos += 1
 	pos += 6 # view_angle(2) + rotation(2) + zoom(1) + sf_line(1)
 
@@ -157,7 +157,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			if pixel_idx >= total_pixels:
 				break
 			var px := pixel_idx % LANDMAP_SIZE
-			var py := pixel_idx / LANDMAP_SIZE
+			var py_raw := pixel_idx / LANDMAP_SIZE
+			var py := (LANDMAP_SIZE - 1) - py_raw
 			landmap.set_pixel(px, py, col)
 			var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
 			var gz := mini(surf_grid_h - 1, (py * surf_grid_h) / LANDMAP_SIZE)
@@ -170,13 +171,25 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				oil_votes[cell_i] += 1
 			pixel_idx += 1
 
-	# Heightmap
+	# Heightmap (64x64): render water where height < water_level
 	if pos + 2 > bytes.size():
 		return {}
 	var hm_size := _u16(bytes, pos)
 	pos += 2
 	if pos + hm_size > bytes.size():
 		return {}
+	if hm_size == 4096 and water_level > 0:
+		var water_col := Color(0.24, 0.58, 0.86)
+		for py in range(LANDMAP_SIZE):
+			var hy := clampi(63 - ((py * 64) / LANDMAP_SIZE), 0, 63)
+			var gz := mini(surf_grid_h - 1, (py * surf_grid_h) / LANDMAP_SIZE)
+			for px in range(LANDMAP_SIZE):
+				var hx := clampi((px * 64) / LANDMAP_SIZE, 0, 63)
+				var h_val := int(bytes[pos + hy * 64 + hx])
+				if h_val < water_level:
+					landmap.set_pixel(px, py, water_col)
+					var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
+					water_votes[gz * surf_grid_w + gx] += 1
 	pos += hm_size
 
 	# Entities (trees, tire stacks, buildings, walls)
@@ -244,12 +257,6 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				pos += 4
 				waypoints_world.append(_gr_to_arena(ax, ay, world_size))
 
-	if waypoints_world.size() < 4:
-		waypoints_world = [
-			Vector3(85.0, 0.0, 55.0), Vector3(85.0, 0.0, 15.0),
-			Vector3(25.0, 0.0, 15.0), Vector3(25.0, 0.0, 55.0)
-		]
-
 	if checkpoints_world.size() < 2:
 		checkpoints_world = [
 			{"pos": Vector3(55.0, 0.0, 55.0), "yaw": 0.0, "length": 16.0},
@@ -264,12 +271,16 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			normalized_cps.append(checkpoints_world[idx])
 		checkpoints_world = normalized_cps
 
-	var start_pos: Vector3 = checkpoints_world[0]["pos"]
-	var next_wp: Vector3 = waypoints_world[0]
-	for wp in waypoints_world:
-		if wp.distance_to(start_pos) > 4.0:
-			next_wp = wp
-			break
+	if waypoints_world.size() < 4:
+		waypoints_world.clear()
+		for cp in checkpoints_world:
+			waypoints_world.append(cp["pos"])
+
+	# GeneRally's last checkpoint is Start/Finish; start there facing cp[0]
+	var start_pos: Vector3 = checkpoints_world[checkpoints_world.size() - 1]["pos"]
+	var next_wp: Vector3 = checkpoints_world[0]["pos"]
+	if next_wp.distance_to(start_pos) <= 2.0 and waypoints_world.size() > 1:
+		next_wp = waypoints_world[0]
 	var start_yaw := atan2(next_wp.x - start_pos.x, next_wp.z - start_pos.z)
 
 	var mud_cells: Array = []
@@ -312,9 +323,9 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	}
 
 static func _gr_to_arena(raw_x: int, raw_y: int, _world_size: int) -> Vector3:
-	# GeneRally stores entity/checkpoint/AI coordinates in 0..1024 space across the 512x512 map
+	# GeneRally stores entity/checkpoint/AI coordinates in 0..1024 space (Y=0 is bottom, Y=1024 is top)
 	var nx := clampf(float(raw_x) / 1024.0, 0.04, 0.96)
-	var nz := clampf(float(raw_y) / 1024.0, 0.04, 0.96)
+	var nz := clampf(1.0 - float(raw_y) / 1024.0, 0.04, 0.96)
 	return Vector3(nx * ARENA_WIDTH_M, 0.0, nz * ARENA_HEIGHT_M)
 
 static func _u16(b: PackedByteArray, off: int) -> int:
