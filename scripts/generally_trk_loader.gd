@@ -252,7 +252,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 					etype = "wall"
 				elif eid == 14:
 					etype = "grandstand"
-				elif eid in [22, 23, 25, 26, 27, 28, 29, 30, 32, 34, 36]:
+				elif eid in [23, 25, 26, 27, 28, 29, 30, 32, 34, 36]:
 					etype = "house"
 				if not etype.is_empty():
 					gr_entities.append({"type": etype, "pos": wpos})
