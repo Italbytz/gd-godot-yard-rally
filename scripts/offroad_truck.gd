@@ -504,9 +504,11 @@ func fire_weapon() -> bool:
 	var dir := Vector3(sin(heading_angle), 0.0, cos(heading_angle)).normalized()
 	var bolt := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.24
-	sphere.height = 0.48
+	sphere.radius = 0.36
+	sphere.height = 0.72
 	bolt.mesh = sphere
+	bolt.scale = Vector3(0.85, 0.85, 1.55)
+	bolt.rotation.y = heading_angle
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.45, 0.1)
 	mat.emission_enabled = true
@@ -526,6 +528,7 @@ func apply_weapon_hit() -> void:
 		return
 	stun_timer = OffroadConfig.BADLANDS_STUN_DURATION
 	current_speed *= 0.25
+	bump_occurred.emit(16.0, global_position if is_inside_tree() else position)
 
 
 func _update_bolts(delta: float) -> void:
@@ -539,12 +542,16 @@ func _update_bolts(delta: float) -> void:
 			_active_bolts.remove_at(i)
 			continue
 		var dir: Vector3 = b["dir"]
-		node.position += dir * OffroadConfig.BADLANDS_SHOT_SPEED * delta
+		var prev_pos := node.position
+		var next_pos := prev_pos + dir * OffroadConfig.BADLANDS_SHOT_SPEED * delta
+		node.position = next_pos
 		var hit := false
 		for other in other_trucks:
 			if not is_instance_valid(other) or other == self or other.control_type == ControlType.OFF:
 				continue
-			if node.position.distance_to(other.global_position + Vector3(0.0, 0.45, 0.0)) < 1.35:
+			var target_pos: Vector3 = (other as Node3D).global_position + Vector3(0.0, 0.45, 0.0)
+			var closest := Geometry3D.get_closest_point_to_segment(target_pos, prev_pos, next_pos)
+			if closest.distance_to(target_pos) < 1.35:
 				other.apply_weapon_hit()
 				hit = true
 				break
