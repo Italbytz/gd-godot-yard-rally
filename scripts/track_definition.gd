@@ -39,33 +39,32 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 			return {
 				"id": ArenaType.DOUBLE_JUMP,
 				"name": "DOUBLE JUMP STADIUM",
-				"desc": "High-Speed-Oval mit doppelten Schanzen auf beiden Geraden.",
+				"desc": "Breites 16:9-High-Speed-Oval mit doppelten Schanzen auf den Geraden.",
 				"grid": [
-					".......",
-					".1-R-2.",
-					".|...|.",
-					".|...|.",
-					".4-F-3.",
-					"......."
+					"...........",
+					".1-R---R-2.",
+					".|.......|.",
+					".|.......|.",
+					".4-R-F---3.",
+					"..........."
 				],
-				"start_cell": Vector2i(3, 4),
+				"start_cell": Vector2i(5, 4),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.0, 4.0), Vector2(5.0, 4.0),
-					Vector2(5.0, 3.0), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
-					Vector2(3.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 2.0), Vector2(1.0, 3.0), Vector2(1.0, 4.0),
-					Vector2(2.5, 4.0)
+					Vector2(6.5, 4.0), Vector2(9.0, 4.0),
+					Vector2(9.0, 2.5), Vector2(9.0, 1.0),
+					Vector2(7.0, 1.0), Vector2(4.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(3.0, 4.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(5.0, 3.3)],
-				"water_cells": [Vector2(1.0, 1.7)],
-				"pickup_cells": [Vector2(4.3, 4.0), Vector2(5.0, 2.0), Vector2(2.5, 1.0), Vector2(1.0, 3.0)]
+				"mud_cells": [Vector2(9.0, 3.2)],
+				"water_cells": [Vector2(1.0, 1.8)],
+				"pickup_cells": [Vector2(7.5, 4.0), Vector2(9.0, 2.0), Vector2(5.0, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.MUD_BOWL:
 			return {
@@ -73,353 +72,353 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				"name": "MUD BOWL",
 				"desc": "Breite Schlammpassagen und Wasserfurten bremsen unvorsichtige Drifts.",
 				"grid": [
-					".......",
-					".1---2.",
-					".|...|.",
-					".r...R.",
-					".|...|.",
-					".4-F-3.",
-					"......."
+					"...........",
+					".1-------2.",
+					".|.......|.",
+					".r.......R.",
+					".|.......|.",
+					".4---F---3.",
+					"..........."
 				],
-				"start_cell": Vector2i(3, 5),
+				"start_cell": Vector2i(5, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.2, 5.0), Vector2(5.0, 5.0),
-					Vector2(5.0, 3.5), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
-					Vector2(3.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(1.0, 5.0),
-					Vector2(2.3, 5.0)
+					Vector2(6.5, 5.0), Vector2(9.0, 5.0),
+					Vector2(9.0, 3.0), Vector2(9.0, 1.0),
+					Vector2(6.0, 1.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(3.0, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(5.0, 4.2), Vector2(2.0, 1.0)],
-				"water_cells": [Vector2(4.0, 1.0), Vector2(1.0, 4.2)],
-				"pickup_cells": [Vector2(4.5, 5.0), Vector2(5.0, 2.2), Vector2(3.0, 1.0), Vector2(1.0, 2.2)]
+				"mud_cells": [Vector2(9.0, 4.2), Vector2(3.0, 1.0)],
+				"water_cells": [Vector2(7.0, 1.0), Vector2(1.0, 4.2)],
+				"pickup_cells": [Vector2(7.5, 5.0), Vector2(9.0, 2.0), Vector2(5.0, 1.0), Vector2(1.0, 2.0)]
 			}
 		ArenaType.SERPENTINE:
 			return {
 				"id": ArenaType.SERPENTINE,
 				"name": "SERPENTINE CANYON",
-				"desc": "Technische Innenkurve fordert sauberes Anbremsen und Nitro-Timing.",
+				"desc": "Technische 16:9-Innenkurve fordert sauberes Anbremsen und Nitro-Timing.",
 				"grid": [
-					"........",
-					".1----2.",
-					".|....|.",
-					".|..1-3.",
-					".|..|...",
-					".4F-3...",
-					"........"
+					"............",
+					".1----2.....",
+					".|....|.....",
+					".|....4---2.",
+					".|........|.",
+					".4--F-----3.",
+					"............"
 				],
-				"start_cell": Vector2i(2, 5),
+				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(3.5, 5.0), Vector2(4.0, 5.0), Vector2(4.0, 4.0), Vector2(4.0, 3.0),
-					Vector2(5.2, 3.0), Vector2(6.0, 3.0), Vector2(6.0, 1.0),
+					Vector2(6.5, 5.0), Vector2(10.0, 5.0), Vector2(10.0, 3.0),
+					Vector2(8.0, 3.0), Vector2(6.0, 3.0), Vector2(6.0, 1.0),
 					Vector2(3.5, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(1.6, 5.0)
+					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(2.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(8.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(3.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(4.0, 3.8)],
-				"water_cells": [Vector2(2.5, 1.0)],
-				"pickup_cells": [Vector2(4.0, 4.5), Vector2(6.0, 2.0), Vector2(2.0, 1.0), Vector2(1.0, 4.0)]
+				"mud_cells": [Vector2(8.0, 5.0)],
+				"water_cells": [Vector2(3.0, 1.0)],
+				"pickup_cells": [Vector2(7.5, 5.0), Vector2(10.0, 4.0), Vector2(3.5, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.TWIN_LOOPS:
 			return {
 				"id": ArenaType.TWIN_LOOPS,
 				"name": "SPEEDWAY CHICANE",
-				"desc": "Kompakter Stadionsprint mit schneller West-Schikane.",
+				"desc": "Breiter Stadionsprint mit Doppel-Schikane im Norden.",
 				"grid": [
-					"........",
-					"...1--2.",
-					".1-3..|.",
-					".|....|.",
-					".4--F-3.",
-					"........"
+					"............",
+					"...1---2....",
+					".1-3...4--2.",
+					".|........|.",
+					".|........|.",
+					".4---F----3.",
+					"............"
 				],
-				"start_cell": Vector2i(4, 4),
+				"start_cell": Vector2i(5, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(5.5, 4.0), Vector2(6.0, 4.0),
-					Vector2(6.0, 2.5), Vector2(6.0, 1.0),
-					Vector2(4.5, 1.0), Vector2(3.0, 1.0), Vector2(3.0, 2.0),
-					Vector2(1.5, 2.0), Vector2(1.0, 2.0), Vector2(1.0, 4.0),
-					Vector2(3.0, 4.0)
+					Vector2(7.5, 5.0), Vector2(10.0, 5.0), Vector2(10.0, 2.0),
+					Vector2(7.0, 2.0), Vector2(7.0, 1.0), Vector2(3.0, 1.0),
+					Vector2(3.0, 2.0), Vector2(1.0, 2.0), Vector2(1.0, 5.0),
+					Vector2(3.0, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(4.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(6.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(4.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
+					{"cell": Vector2(5.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(10.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(3.0, 2.0)],
-				"water_cells": [Vector2(6.0, 3.0)],
-				"pickup_cells": [Vector2(5.5, 4.0), Vector2(6.0, 1.5), Vector2(2.0, 2.0), Vector2(2.0, 4.0)]
+				"mud_cells": [Vector2(5.0, 1.0)],
+				"water_cells": [Vector2(10.0, 3.5)],
+				"pickup_cells": [Vector2(8.0, 5.0), Vector2(9.0, 2.0), Vector2(5.0, 1.0), Vector2(1.0, 3.5)]
 			}
 		ArenaType.IRONMAN_FINALE:
 			return {
 				"id": ArenaType.IRONMAN_FINALE,
 				"name": "IRONMAN FINALE",
-				"desc": "Großer Meisterschaftskurs mit Schanzen, Schikane, Schlamm und Wasser.",
+				"desc": "Großer 16:9-Meisterschaftskurs mit 8 Kurven, Schanzen, Schlamm und Wasser.",
 				"grid": [
-					".........",
-					".1-R---2.",
-					".|.....|.",
-					".r...1-3.",
-					".|...|...",
-					".4-F-3...",
-					"........."
+					".............",
+					".1-R----2....",
+					".|......4--2.",
+					".r....1----3.",
+					".|....|......",
+					".4--F-3......",
+					"............."
 				],
-				"start_cell": Vector2i(3, 5),
+				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.3, 5.0), Vector2(5.0, 5.0), Vector2(5.0, 4.0), Vector2(5.0, 3.0),
-					Vector2(6.2, 3.0), Vector2(7.0, 3.0), Vector2(7.0, 1.0),
-					Vector2(4.5, 1.0), Vector2(2.5, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.2, 5.0)
+					Vector2(5.5, 5.0), Vector2(6.0, 5.0), Vector2(6.0, 3.0),
+					Vector2(9.0, 3.0), Vector2(11.0, 3.0), Vector2(11.0, 2.0),
+					Vector2(8.0, 2.0), Vector2(8.0, 1.0), Vector2(4.5, 1.0),
+					Vector2(1.0, 1.0), Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(6.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(4.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
+					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(5.5, 1.0), Vector2(5.0, 4.0)],
+				"mud_cells": [Vector2(6.0, 1.0), Vector2(6.0, 4.0)],
 				"water_cells": [Vector2(1.0, 4.2)],
-				"pickup_cells": [Vector2(4.5, 5.0), Vector2(7.0, 2.0), Vector2(4.5, 1.0), Vector2(1.0, 2.0)]
+				"pickup_cells": [Vector2(6.0, 4.5), Vector2(11.0, 2.5), Vector2(5.0, 1.0), Vector2(1.0, 2.0)]
 			}
 		ArenaType.SPRINT_SPEEDWAY:
 			return {
 				"id": ArenaType.SPRINT_SPEEDWAY,
 				"name": "SUPER SPRINT SPEEDWAY",
-				"desc": "Reiner High-Speed-Asphalt ohne Matsch und Sprünge – voller Grip!",
+				"desc": "Breiter High-Speed-Asphalt ohne Matsch und Sprünge – voller Grip!",
 				"mode": "sprint",
 				"grid": [
-					".......",
-					".1---2.",
-					".|...|.",
-					".|...|.",
-					".4-F-3.",
-					"......."
+					"...........",
+					".1-------2.",
+					".|.......|.",
+					".|.......|.",
+					".4---F---3.",
+					"..........."
 				],
-				"start_cell": Vector2i(3, 4),
+				"start_cell": Vector2i(5, 4),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.2, 4.0), Vector2(5.0, 4.0),
-					Vector2(5.0, 3.0), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
-					Vector2(3.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 2.0), Vector2(1.0, 3.0), Vector2(1.0, 4.0),
-					Vector2(2.2, 4.0)
+					Vector2(6.5, 4.0), Vector2(9.0, 4.0),
+					Vector2(9.0, 2.5), Vector2(9.0, 1.0),
+					Vector2(6.0, 1.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(3.0, 4.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
 				"mud_cells": [],
 				"water_cells": [],
-				"pickup_cells": [Vector2(4.5, 4.0), Vector2(5.0, 2.0), Vector2(3.0, 1.0), Vector2(1.0, 2.5)]
+				"pickup_cells": [Vector2(7.5, 4.0), Vector2(9.0, 2.5), Vector2(5.0, 1.0), Vector2(1.0, 2.5)]
 			}
 		ArenaType.SPRINT_CHICANE_GP:
 			return {
 				"id": ArenaType.SPRINT_CHICANE_GP,
 				"name": "ASPHALT CHICANE GP",
-				"desc": "Technischer Super-Sprint-Kurs mit schneller Schikane und engem Scheitelpunkt.",
+				"desc": "Technischer 16:9-Super-Sprint-Kurs mit schneller Schikane.",
 				"mode": "sprint",
 				"grid": [
-					"........",
-					".1--2...",
-					".|..4-2.",
-					".|....|.",
-					".4--F-3.",
-					"........"
+					"............",
+					".1----2.....",
+					".|....4---2.",
+					".|........|.",
+					".|........|.",
+					".4--F-----3.",
+					"............"
 				],
-				"start_cell": Vector2i(4, 4),
+				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(5.2, 4.0), Vector2(6.0, 4.0), Vector2(6.0, 3.0), Vector2(6.0, 2.0),
-					Vector2(5.0, 2.0), Vector2(4.0, 2.0), Vector2(4.0, 1.0),
-					Vector2(2.5, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 2.5),
-					Vector2(1.0, 4.0), Vector2(2.5, 4.0)
+					Vector2(6.5, 5.0), Vector2(10.0, 5.0), Vector2(10.0, 2.0),
+					Vector2(6.0, 2.0), Vector2(6.0, 1.0),
+					Vector2(3.5, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(4.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(6.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(2.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
+					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(10.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(3.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
 				],
 				"mud_cells": [],
 				"water_cells": [],
-				"pickup_cells": [Vector2(6.0, 2.5), Vector2(4.0, 1.5), Vector2(1.0, 2.0), Vector2(2.5, 4.0)]
+				"pickup_cells": [Vector2(8.0, 5.0), Vector2(8.5, 2.0), Vector2(3.5, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.SPRINT_LONG_CIRCUIT:
 			return {
 				"id": ArenaType.SPRINT_LONG_CIRCUIT,
 				"name": "GRAND PRIX CIRCUIT",
-				"desc": "Weiter Asphalt-Grand-Prix mit langen Vollgas-Geraden.",
+				"desc": "Weiter 16:9-Asphalt-Grand-Prix mit 8 Kurven und Vollgas-Passagen.",
 				"mode": "sprint",
 				"grid": [
-					".........",
-					".1-2.....",
-					".|.|.....",
-					".|.4---2.",
-					".|.....|.",
-					".4--F--3.",
-					"........."
+					".............",
+					".1------2....",
+					".|......4--2.",
+					".|....1----3.",
+					".|....|......",
+					".4--F-3......",
+					"............."
 				],
 				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(5.5, 5.0), Vector2(7.0, 5.0), Vector2(7.0, 4.0), Vector2(7.0, 3.0),
-					Vector2(5.0, 3.0), Vector2(3.0, 3.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
+					Vector2(5.5, 5.0), Vector2(6.0, 5.0), Vector2(6.0, 3.0),
+					Vector2(9.0, 3.0), Vector2(11.0, 3.0), Vector2(11.0, 2.0),
+					Vector2(8.0, 2.0), Vector2(8.0, 1.0), Vector2(4.5, 1.0),
+					Vector2(1.0, 1.0), Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
 					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(7.0, 4.0), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(5.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
 				],
 				"mud_cells": [],
 				"water_cells": [],
-				"pickup_cells": [Vector2(6.0, 5.0), Vector2(5.0, 3.0), Vector2(2.0, 1.0), Vector2(1.0, 4.0)]
+				"pickup_cells": [Vector2(6.0, 4.0), Vector2(9.5, 3.0), Vector2(5.0, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.BADLANDS_CANYON:
 			return {
 				"id": ArenaType.BADLANDS_CANYON,
 				"name": "BADLANDS CANYON",
-				"desc": "Endzeit-Ödland mit Plasmakanonen (Aktionstaste) und Säurepfützen.",
+				"desc": "Breites Endzeit-Ödland mit Plasmakanonen (Aktionstaste) und Säurepfützen.",
 				"mode": "badlands",
 				"grid": [
-					".......",
-					".1-R-2.",
-					".|...|.",
-					".|...|.",
-					".4-F-3.",
-					"......."
+					"...........",
+					".1--R----2.",
+					".|.......|.",
+					".|.......|.",
+					".4---F---3.",
+					"..........."
 				],
-				"start_cell": Vector2i(3, 4),
+				"start_cell": Vector2i(5, 4),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.2, 4.0), Vector2(5.0, 4.0),
-					Vector2(5.0, 3.0), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
-					Vector2(3.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 2.0), Vector2(1.0, 3.0), Vector2(1.0, 4.0),
-					Vector2(2.2, 4.0)
+					Vector2(6.5, 4.0), Vector2(9.0, 4.0),
+					Vector2(9.0, 2.5), Vector2(9.0, 1.0),
+					Vector2(6.0, 1.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(3.0, 4.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(5.0, 3.2)],
+				"mud_cells": [Vector2(9.0, 3.2)],
 				"water_cells": [Vector2(1.0, 2.0)],
-				"pickup_cells": [Vector2(4.5, 4.0), Vector2(5.0, 2.0), Vector2(3.0, 1.0), Vector2(1.0, 3.0)]
+				"pickup_cells": [Vector2(7.5, 4.0), Vector2(9.0, 2.0), Vector2(5.0, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.BADLANDS_REACTOR:
 			return {
 				"id": ArenaType.BADLANDS_REACTOR,
 				"name": "REACTOR RING",
-				"desc": "Futuristischer Reaktorkurs mit Bordwaffen und Schikane.",
+				"desc": "Futuristischer 16:9-Reaktorkurs mit Bordwaffen und Doppel-Schikane.",
 				"mode": "badlands",
 				"grid": [
-					"........",
-					".1--2...",
-					".|..4-2.",
-					".|....|.",
-					".4--F-3.",
-					"........"
+					"............",
+					"...1---2....",
+					".1-3...4--2.",
+					".|........|.",
+					".|........|.",
+					".4---F----3.",
+					"............"
 				],
-				"start_cell": Vector2i(4, 4),
+				"start_cell": Vector2i(5, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(5.2, 4.0), Vector2(6.0, 4.0), Vector2(6.0, 3.0), Vector2(6.0, 2.0),
-					Vector2(5.0, 2.0), Vector2(4.0, 2.0), Vector2(4.0, 1.0),
-					Vector2(2.5, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 2.5),
-					Vector2(1.0, 4.0), Vector2(2.5, 4.0)
+					Vector2(7.5, 5.0), Vector2(10.0, 5.0), Vector2(10.0, 2.0),
+					Vector2(7.0, 2.0), Vector2(7.0, 1.0), Vector2(3.0, 1.0),
+					Vector2(3.0, 2.0), Vector2(1.0, 2.0), Vector2(1.0, 5.0),
+					Vector2(3.0, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(4.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(6.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(2.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
+					{"cell": Vector2(5.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(10.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 3.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(4.0, 2.0)],
+				"mud_cells": [Vector2(5.0, 1.0)],
 				"water_cells": [Vector2(1.0, 3.2)],
-				"pickup_cells": [Vector2(6.0, 2.5), Vector2(4.0, 1.5), Vector2(1.0, 2.0), Vector2(2.5, 4.0)]
+				"pickup_cells": [Vector2(8.0, 5.0), Vector2(9.0, 2.0), Vector2(5.0, 1.0), Vector2(1.0, 2.0)]
 			}
 		ArenaType.BADLANDS_WASTELAND:
 			return {
 				"id": ArenaType.BADLANDS_WASTELAND,
 				"name": "WASTELAND ARENA",
-				"desc": "Langer Ödland-Parcours mit Feuergefechten auf den Geraden.",
+				"desc": "Langer 16:9-Ödland-Parcours mit Feuergefechten auf den Geraden.",
 				"mode": "badlands",
 				"grid": [
-					".........",
-					".1-2.....",
-					".|.|.....",
-					".|.4---2.",
-					".|.....|.",
-					".4--F--3.",
-					"........."
+					".............",
+					".1------2....",
+					".|......4--2.",
+					".|....1----3.",
+					".|....|......",
+					".4--F-3......",
+					"............."
 				],
 				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(5.5, 5.0), Vector2(7.0, 5.0), Vector2(7.0, 4.0), Vector2(7.0, 3.0),
-					Vector2(5.0, 3.0), Vector2(3.0, 3.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
+					Vector2(5.5, 5.0), Vector2(6.0, 5.0), Vector2(6.0, 3.0),
+					Vector2(9.0, 3.0), Vector2(11.0, 3.0), Vector2(11.0, 2.0),
+					Vector2(8.0, 2.0), Vector2(8.0, 1.0), Vector2(4.5, 1.0),
+					Vector2(1.0, 1.0), Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
 					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(7.0, 4.0), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(5.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(5.5, 3.0)],
+				"mud_cells": [Vector2(9.0, 3.0)],
 				"water_cells": [Vector2(1.0, 3.5)],
-				"pickup_cells": [Vector2(6.0, 5.0), Vector2(5.0, 3.0), Vector2(2.0, 1.0), Vector2(1.0, 4.0)]
+				"pickup_cells": [Vector2(6.0, 4.0), Vector2(9.5, 3.0), Vector2(5.0, 1.0), Vector2(1.0, 4.0)]
 			}
 		_:
 			# OVAL_CLASSIC
 			return {
 				"id": ArenaType.OVAL_CLASSIC,
 				"name": "CLASSIC STADIUM OVAL",
-				"desc": "Das klassische Lehm-Oval mit Sprungschanze, Schlammkurve und Wasserpfütze.",
+				"desc": "Das klassische 16:9-Lehm-Oval mit Sprungschanze, Schlammkurve und Wasserpfütze.",
 				"grid": [
-					".......",
-					".1-R-2.",
-					".|...|.",
-					".|...|.",
-					".4-F-3.",
-					"......."
+					"...........",
+					".1--R----2.",
+					".|.......|.",
+					".|.......|.",
+					".4---F---3.",
+					"..........."
 				],
-				"start_cell": Vector2i(3, 4),
+				"start_cell": Vector2i(5, 4),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(4.2, 4.0), Vector2(5.0, 4.0),
-					Vector2(5.0, 3.0), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
-					Vector2(3.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 2.0), Vector2(1.0, 3.0), Vector2(1.0, 4.0),
-					Vector2(2.2, 4.0)
+					Vector2(6.5, 4.0), Vector2(9.0, 4.0),
+					Vector2(9.0, 2.5), Vector2(9.0, 1.0),
+					Vector2(6.0, 1.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(3.0, 4.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(3.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(5.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
-					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(9.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
 					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
 				],
-				"mud_cells": [Vector2(4.8, 4.0)],
+				"mud_cells": [Vector2(8.8, 4.0)],
 				"water_cells": [Vector2(1.2, 1.3)],
-				"pickup_cells": [Vector2(4.3, 4.0), Vector2(5.0, 2.0), Vector2(2.5, 1.0), Vector2(1.0, 3.0)]
+				"pickup_cells": [Vector2(7.5, 4.0), Vector2(9.0, 2.5), Vector2(5.0, 1.0), Vector2(1.0, 2.5)]
 			}
