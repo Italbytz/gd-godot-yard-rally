@@ -1,0 +1,317 @@
+class_name GenerallyTrkLoader
+extends RefCounted
+
+## GeneRally .trk binary parser and Clanbomber-style user://tracks loader.
+## Scans user://tracks and optional external directories for .trk files.
+
+const OffroadConfig = preload("res://scripts/offroad_config.gd")
+
+const USER_TRACK_DIR := "user://tracks"
+const SETTINGS_PATH := "user://offroad_settings.cfg"
+const ARENA_WIDTH_M := 110.0
+const ARENA_HEIGHT_M := 70.0
+const LANDMAP_SIZE := 512
+
+# GeneRally 16-color landmap palette -> [Color, SurfaceType]
+const GR_PALETTE: Array = [
+	[Color(0.26, 0.48, 0.22), OffroadConfig.SurfaceType.DIRT],      # 0: Grass
+	[Color(0.24, 0.25, 0.27), OffroadConfig.SurfaceType.ASPHALT],   # 1: Tarmac
+	[Color(0.46, 0.34, 0.20), OffroadConfig.SurfaceType.DIRT],      # 2: Dirt/Gravel
+	[Color(0.76, 0.68, 0.42), OffroadConfig.SurfaceType.DIRT],      # 3: Sand
+	[Color(0.28, 0.18, 0.10), OffroadConfig.SurfaceType.MUD],       # 4: Mud
+	[Color(0.88, 0.92, 0.96), OffroadConfig.SurfaceType.MUD],       # 5: Snow
+	[Color(0.68, 0.86, 0.96), OffroadConfig.SurfaceType.OIL],       # 6: Ice (low grip)
+	[Color(0.06, 0.05, 0.08), OffroadConfig.SurfaceType.OIL],       # 7: Oil
+	[Color(0.88, 0.88, 0.88), OffroadConfig.SurfaceType.ASPHALT],   # 8: White line/curb
+	[Color(0.82, 0.18, 0.16), OffroadConfig.SurfaceType.ASPHALT],   # 9: Red curb
+	[Color(0.90, 0.78, 0.18), OffroadConfig.SurfaceType.ASPHALT],   # 10: Yellow line
+	[Color(0.16, 0.17, 0.19), OffroadConfig.SurfaceType.ASPHALT],   # 11: Dark tarmac
+	[Color(0.36, 0.37, 0.39), OffroadConfig.SurfaceType.ASPHALT],   # 12: Light tarmac
+	[Color(0.18, 0.36, 0.15), OffroadConfig.SurfaceType.DIRT],      # 13: Dark grass
+	[Color(0.55, 0.42, 0.26), OffroadConfig.SurfaceType.DIRT],      # 14: Light dirt
+	[Color(0.18, 0.52, 0.82), OffroadConfig.SurfaceType.WATER],     # 15: Water
+]
+
+static func ensure_user_track_dir() -> void:
+	if not DirAccess.dir_exists_absolute(USER_TRACK_DIR):
+		DirAccess.make_dir_recursive_absolute(USER_TRACK_DIR)
+
+static func load_external_track_dir_setting() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return ""
+	return str(cfg.get_value("tracks", "external_track_dir", ""))
+
+static func save_external_track_dir_setting(path: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("tracks", "external_track_dir", path.strip_edges())
+	cfg.save(SETTINGS_PATH)
+
+static func expand_path(path: String) -> String:
+	var value := path.strip_edges()
+	var home := OS.get_environment("HOME") if OS.has_environment("HOME") else OS.get_environment("USERPROFILE")
+	if not home.is_empty():
+		if value == "~":
+			return home
+		if value.begins_with("~/") or value.begins_with("~\\"):
+			return home.path_join(value.substr(2))
+	return value
+
+static func load_from_dirs(extra_dirs: Array[String] = []) -> Array[Dictionary]:
+	ensure_user_track_dir()
+	var dirs: Array[String] = [USER_TRACK_DIR]
+	var ext := expand_path(load_external_track_dir_setting())
+	if not ext.is_empty():
+		dirs.append(ext)
+	for d in extra_dirs:
+		var exp := expand_path(d)
+		if not exp.is_empty() and not dirs.has(exp):
+			dirs.append(exp)
+
+	var results: Array[Dictionary] = []
+	var seen_paths: Dictionary = {}
+	for dir_path in dirs:
+		var da := DirAccess.open(dir_path)
+		if da == null:
+			continue
+		da.list_dir_begin()
+		var fname := da.get_next()
+		while fname != "":
+			if not da.current_is_dir() and fname.to_lower().ends_with(".trk"):
+				var full_path := dir_path.path_join(fname)
+				if not seen_paths.has(full_path):
+					seen_paths[full_path] = true
+					var parsed := parse_trk_file(full_path)
+					if not parsed.is_empty():
+						results.append(parsed)
+			fname = da.get_next()
+		da.list_dir_end()
+	return results
+
+static func parse_trk_file(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var bytes := f.get_buffer(f.get_length())
+	var base_name := path.get_file().get_basename().replace("_", " ").to_upper()
+	var data := parse_trk_bytes(bytes, base_name)
+	if not data.is_empty():
+		data["source_path"] = path
+	return data
+
+static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERALLY TRACK") -> Dictionary:
+	if bytes.size() < 24:
+		return {}
+	# Magic header: " GR"
+	if bytes[0] != 0x20 or bytes[1] != 0x47 or bytes[2] != 0x52:
+		return {}
+
+	var pos := 8 # 4 bytes header + 4 bytes unknown0
+	var world_size := maxi(25, int(bytes[pos]))
+	pos += 1
+	var _water_level := int(bytes[pos])
+	pos += 1
+	pos += 6 # view_angle(2) + rotation(2) + zoom(1) + sf_line(1)
+
+	# Texture lines (RLE-encoded 512x512 landmap)
+	if pos + 4 > bytes.size():
+		return {}
+	var tex_line_count := _u32(bytes, pos)
+	pos += 4
+	if pos + tex_line_count * 2 > bytes.size():
+		return {}
+
+	var landmap := Image.create(LANDMAP_SIZE, LANDMAP_SIZE, false, Image.FORMAT_RGBA8)
+	var surf_grid_w := 11
+	var surf_grid_h := 7
+	var mud_votes: Array[int] = []
+	var water_votes: Array[int] = []
+	var oil_votes: Array[int] = []
+	mud_votes.resize(surf_grid_w * surf_grid_h)
+	water_votes.resize(surf_grid_w * surf_grid_h)
+	oil_votes.resize(surf_grid_w * surf_grid_h)
+
+	var pixel_idx := 0
+	var total_pixels := LANDMAP_SIZE * LANDMAP_SIZE
+	for _i in range(tex_line_count):
+		var packed := _u16(bytes, pos)
+		pos += 2
+		var col_idx := packed & 0x0F
+		var run_len := (packed >> 4) & 0x0FFF
+		if run_len <= 0:
+			run_len = 1
+		var entry: Array = GR_PALETTE[col_idx % GR_PALETTE.size()]
+		var col: Color = entry[0]
+		var stype: int = entry[1]
+		for _r in range(run_len):
+			if pixel_idx >= total_pixels:
+				break
+			var px := pixel_idx % LANDMAP_SIZE
+			var py := pixel_idx / LANDMAP_SIZE
+			landmap.set_pixel(px, py, col)
+			var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
+			var gz := mini(surf_grid_h - 1, (py * surf_grid_h) / LANDMAP_SIZE)
+			var cell_i := gz * surf_grid_w + gx
+			if stype == OffroadConfig.SurfaceType.MUD:
+				mud_votes[cell_i] += 1
+			elif stype == OffroadConfig.SurfaceType.WATER:
+				water_votes[cell_i] += 1
+			elif stype == OffroadConfig.SurfaceType.OIL:
+				oil_votes[cell_i] += 1
+			pixel_idx += 1
+
+	# Heightmap
+	if pos + 2 > bytes.size():
+		return {}
+	var hm_size := _u16(bytes, pos)
+	pos += 2
+	if pos + hm_size > bytes.size():
+		return {}
+	pos += hm_size
+
+	# Entities (trees, tire stacks, buildings, walls)
+	var tire_stacks: Array = []
+	if pos + 2 <= bytes.size():
+		var entity_count := _u16(bytes, pos)
+		pos += 2
+		for _e in range(entity_count):
+			if pos + 8 > bytes.size():
+				break
+			var eid := int(bytes[pos])
+			var ex := _u16(bytes, pos + 2)
+			var ey := _u16(bytes, pos + 4)
+			pos += 8
+			# Map common GeneRally tire/hay/cone/wall entity IDs to knockable tire stacks
+			if eid in [1, 2, 3, 6, 7, 10, 11, 12]:
+				var wpos := _gr_to_arena(ex, ey, world_size)
+				tire_stacks.append(Vector2(wpos.x / OffroadConfig.TILE_SIZE - 0.5, wpos.z / OffroadConfig.TILE_SIZE - 0.5))
+
+	# Pitstops
+	if pos + 1 <= bytes.size():
+		var pit_count := int(bytes[pos])
+		pos += 1
+		pos = mini(bytes.size(), pos + pit_count * 6)
+
+	# Checkpoints
+	var checkpoints_world: Array = []
+	if pos + 1 <= bytes.size():
+		var cp_count := int(bytes[pos])
+		pos += 1
+		for _c in range(cp_count):
+			if pos + 8 > bytes.size():
+				break
+			var x0 := _u16(bytes, pos)
+			var y0 := _u16(bytes, pos + 2)
+			var x1 := _u16(bytes, pos + 4)
+			var y1 := _u16(bytes, pos + 6)
+			pos += 8
+			var p0 := _gr_to_arena(x0, y0, world_size)
+			var p1 := _gr_to_arena(x1, y1, world_size)
+			var mid := (p0 + p1) * 0.5
+			var seg := p1 - p0
+			var seg_len := maxf(8.0, seg.length())
+			var yaw := atan2(seg.x, seg.z)
+			checkpoints_world.append({"pos": mid, "yaw": yaw, "length": seg_len})
+
+	# Limiters (optional walls)
+	if pos + 1 <= bytes.size():
+		var lim_count := int(bytes[pos])
+		pos += 1
+		if pos + lim_count * 8 <= bytes.size():
+			pos += lim_count * 8
+
+	# AI Line -> waypoints
+	var waypoints_world: Array[Vector3] = []
+	if pos + 2 <= bytes.size():
+		var ai_count := _u16(bytes, pos)
+		pos += 2
+		for _a in range(ai_count):
+			if pos + 4 > bytes.size():
+				break
+			var ax := _u16(bytes, pos)
+			var ay := _u16(bytes, pos + 2)
+			pos += 4
+			waypoints_world.append(_gr_to_arena(ax, ay, world_size))
+
+	if waypoints_world.size() < 4:
+		waypoints_world = [
+			Vector3(85.0, 0.0, 55.0), Vector3(85.0, 0.0, 15.0),
+			Vector3(25.0, 0.0, 15.0), Vector3(25.0, 0.0, 55.0)
+		]
+
+	if checkpoints_world.size() < 2:
+		checkpoints_world = [
+			{"pos": Vector3(55.0, 0.0, 55.0), "yaw": 0.0, "length": 16.0},
+			{"pos": Vector3(92.0, 0.0, 35.0), "yaw": PI * 0.5, "length": 16.0},
+			{"pos": Vector3(55.0, 0.0, 15.0), "yaw": 0.0, "length": 16.0},
+			{"pos": Vector3(18.0, 0.0, 35.0), "yaw": PI * 0.5, "length": 16.0}
+		]
+	elif checkpoints_world.size() != 4:
+		var normalized_cps: Array = []
+		for k in range(4):
+			var idx := mini(checkpoints_world.size() - 1, int((float(k) / 4.0) * float(checkpoints_world.size())))
+			normalized_cps.append(checkpoints_world[idx])
+		checkpoints_world = normalized_cps
+
+	var start_pos: Vector3 = checkpoints_world[0]["pos"]
+	var next_wp: Vector3 = waypoints_world[0]
+	for wp in waypoints_world:
+		if wp.distance_to(start_pos) > 4.0:
+			next_wp = wp
+			break
+	var start_yaw := atan2(next_wp.x - start_pos.x, next_wp.z - start_pos.z)
+
+	var mud_cells: Array = []
+	var water_cells: Array = []
+	var oil_cells: Array = []
+	for gz in range(surf_grid_h):
+		for gx in range(surf_grid_w):
+			var idx := gz * surf_grid_w + gx
+			if water_votes[idx] > 450:
+				water_cells.append(Vector2(gx, gz))
+			elif oil_votes[idx] > 350:
+				oil_cells.append(Vector2(gx, gz))
+			elif mud_votes[idx] > 450:
+				mud_cells.append(Vector2(gx, gz))
+
+	return {
+		"id": -1,
+		"name": track_name,
+		"desc": "Importierter GeneRally-Track (.trk) aus user://tracks.",
+		"mode": "generally",
+		"grid": [
+			"...........",
+			"...........",
+			"...........",
+			"...........",
+			"...........",
+			"...........",
+			"..........."
+		],
+		"start_pos": start_pos,
+		"start_yaw": start_yaw,
+		"waypoints_world": waypoints_world,
+		"checkpoints_world": checkpoints_world,
+		"landmap_image": landmap,
+		"mud_cells": mud_cells,
+		"water_cells": water_cells,
+		"oil_cells": oil_cells,
+		"tire_stacks": tire_stacks,
+		"pickup_cells": [Vector2(5.0, 5.0), Vector2(8.0, 3.0), Vector2(5.0, 1.0), Vector2(2.0, 3.0)]
+	}
+
+static func _gr_to_arena(raw_x: int, raw_y: int, world_size: int) -> Vector3:
+	# GeneRally stores coordinates scaled to world_size * 256 (or 0..world_size*256)
+	var max_coord := float(world_size) * 256.0
+	if max_coord <= 0.0:
+		max_coord = 65535.0
+	var nx := clampf(float(raw_x) / max_coord, 0.04, 0.96)
+	var nz := clampf(float(raw_y) / max_coord, 0.04, 0.96)
+	return Vector3(nx * ARENA_WIDTH_M, 0.0, nz * ARENA_HEIGHT_M)
+
+static func _u16(b: PackedByteArray, off: int) -> int:
+	return int(b[off]) | (int(b[off + 1]) << 8)
+
+static func _u32(b: PackedByteArray, off: int) -> int:
+	return int(b[off]) | (int(b[off + 1]) << 8) | (int(b[off + 2]) << 16) | (int(b[off + 3]) << 24)

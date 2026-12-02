@@ -6,6 +6,7 @@ const StadiumTrack = preload("res://scripts/stadium_track.gd")
 const TrackDefinition = preload("res://scripts/track_definition.gd")
 const OffroadPickup = preload("res://scripts/pickup.gd")
 const OffroadSpeedShop = preload("res://scripts/speed_shop.gd")
+const GenerallyTrkLoader = preload("res://scripts/generally_trk_loader.gd")
 const MainOffroadGame = preload("res://scenes/main.gd")
 
 func _init() -> void:
@@ -23,6 +24,7 @@ func _init() -> void:
 	ok = ok and _test_checkpoints()
 	ok = ok and _test_speed_shop()
 	ok = ok and _test_main_orchestration()
+	ok = ok and _test_generally_trk_import()
 
 	if ok:
 		print("=== ALL SUPER OFF ROAD 3D TESTS PASSED! ===\n")
@@ -223,5 +225,46 @@ func _test_main_orchestration() -> bool:
 	if not ranking_ok:
 		push_error("Offroad rankings must record the series winner and points.")
 		return false
+	print("  -> OK.")
+	return true
+
+func _test_generally_trk_import() -> bool:
+	print("[11/11] GeneRally .trk Binary Parser & StadiumTrack Integration...")
+	var buf := PackedByteArray()
+	buf.append_array([0x20, 0x47, 0x52, 0x00, 0x00, 0x00, 0x00, 0x00])
+	buf.append_array([100, 0, 0, 0, 0, 0, 1, 0])
+	buf.append_array([64, 0, 0, 0])
+	for _i in range(64):
+		var packed := 1 | (4095 << 4)
+		buf.append(packed & 0xFF)
+		buf.append((packed >> 8) & 0xFF)
+	buf.append_array([0, 0])
+	buf.append_array([1, 0, 1, 0, 0x00, 0x32, 0x00, 0x32, 0, 0])
+	buf.append(0)
+	buf.append(2)
+	buf.append_array([0x00, 0x32, 0x00, 0x20, 0x00, 0x32, 0x00, 0x40])
+	buf.append_array([0x00, 0x10, 0x00, 0x20, 0x00, 0x10, 0x00, 0x40])
+	buf.append(0)
+	buf.append_array([4, 0])
+	buf.append_array([0x00, 0x40, 0x00, 0x40, 0x00, 0x40, 0x00, 0x10, 0x00, 0x10, 0x00, 0x10, 0x00, 0x10, 0x00, 0x40])
+
+	var parsed := GenerallyTrkLoader.parse_trk_bytes(buf, "TEST GR TRACK")
+	assert(not parsed.is_empty())
+	assert(parsed["name"] == "TEST GR TRACK")
+	assert(parsed["mode"] == "generally")
+	assert(parsed["checkpoints_world"].size() == 4)
+	assert(parsed["waypoints_world"].size() == 4)
+	assert(parsed["tire_stacks"].size() == 1)
+
+	TrackDefinition._custom_arenas = [parsed]
+	assert(TrackDefinition.get_arena_count() == 13)
+	var tr := StadiumTrack.new(12)
+	root.add_child(tr)
+	tr._ready()
+	assert(tr.get_node_or_null("GenerallyLandmap") != null)
+	assert(tr.get_node_or_null("TireStack") != null)
+	assert(tr.ai_waypoints.size() == 4)
+	tr.free()
+	TrackDefinition._custom_arenas.clear()
 	print("  -> OK.")
 	return true

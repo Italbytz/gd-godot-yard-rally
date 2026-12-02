@@ -70,6 +70,7 @@ var couch_lb: ArcadeRankings
 var rankings_eternal := false
 
 func _ready() -> void:
+	TrackDefinition.reload_custom_tracks()
 	_setup_environment()
 	sound_manager = OffroadSoundManager.new()
 	sound_manager.name = "SoundManager"

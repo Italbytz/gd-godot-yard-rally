@@ -30,10 +30,24 @@ enum ArenaType {
 	BADLANDS_WASTELAND
 }
 
+const GenerallyTrkLoader = preload("res://scripts/generally_trk_loader.gd")
+
+static var _custom_arenas: Array[Dictionary] = []
+
+static func reload_custom_tracks(extra_dirs: Array[String] = []) -> int:
+	_custom_arenas = GenerallyTrkLoader.load_from_dirs(extra_dirs)
+	return _custom_arenas.size()
+
 static func get_arena_count() -> int:
-	return ArenaType.size()
+	return ArenaType.size() + _custom_arenas.size()
 
 static func get_arena_data(arena_type: int) -> Dictionary:
+	if arena_type >= ArenaType.size():
+		var cidx := arena_type - ArenaType.size()
+		if cidx >= 0 and cidx < _custom_arenas.size():
+			var copy: Dictionary = _custom_arenas[cidx].duplicate()
+			copy["id"] = arena_type
+			return copy
 	match arena_type:
 		ArenaType.DOUBLE_JUMP:
 			return {

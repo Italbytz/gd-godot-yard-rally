@@ -70,7 +70,9 @@ func _build_from_definition(type: int) -> void:
 
 	_build_ground_plane()
 	_build_tire_mark_overlay()
-	if arena_mode == "sprint":
+	if arena_mode == "generally":
+		_build_generally_track(data)
+	elif arena_mode == "sprint":
 		_build_grid_map(rows)
 	else:
 		_build_procedural_track(rows)
@@ -518,6 +520,21 @@ func _add_wasteland_overlay(gx: int, gz: int, ch: String) -> void:
 
 func _build_spawn_and_waypoints(data: Dictionary) -> void:
 	spawn_positions.clear()
+	if data.has("waypoints_world") and data.has("start_pos"):
+		var base: Vector3 = data["start_pos"]
+		var fwd := Vector3(sin(start_yaw), 0.0, cos(start_yaw))
+		var right := Vector3(cos(start_yaw), 0.0, -sin(start_yaw))
+		spawn_positions.append(base - fwd * 1.6 - right * 1.6)
+		spawn_positions.append(base - fwd * 1.6 + right * 1.6)
+		spawn_positions.append(base - fwd * 3.6 - right * 1.6)
+		spawn_positions.append(base - fwd * 3.6 + right * 1.6)
+		ai_waypoints.clear()
+		for wp in data["waypoints_world"]:
+			ai_waypoints.append(wp)
+		pickup_spots.clear()
+		for pc in data["pickup_cells"]:
+			pickup_spots.append(_cell_to_world(pc.x, pc.y))
+		return
 	var sc: Vector2i = data["start_cell"]
 	var base := _cell_to_world(sc.x, sc.y)
 	var offsets := [
@@ -637,6 +654,28 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 	add_child(area)
 
 func _build_checkpoints(data: Dictionary) -> void:
+	if data.has("checkpoints_world"):
+		var wcps: Array = data["checkpoints_world"]
+		for i in range(wcps.size()):
+			var cfg: Dictionary = wcps[i]
+			var cp := Area3D.new()
+			cp.collision_layer = OffroadConfig.COLLISION_LAYER_CHECKPOINTS
+			cp.collision_mask = OffroadConfig.COLLISION_LAYER_TRUCKS
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(3.2, 4.0, float(cfg.get("length", 14.0)))
+			col.shape = box
+			col.position = Vector3(0.0, 1.5, 0.0)
+			cp.position = cfg["pos"]
+			cp.rotation.y = float(cfg.get("yaw", 0.0))
+			cp.add_child(col)
+			var cp_idx := i
+			cp.body_entered.connect(func(b):
+				if b is OffroadTruck:
+					b.trigger_checkpoint(cp_idx)
+			)
+			add_child(cp)
+		return
 	var cps: Array = data["checkpoints_grid"]
 	for i in range(cps.size()):
 		var cfg: Dictionary = cps[i]
@@ -726,6 +765,54 @@ func _spawn_random_pickup() -> void:
 	var pos = pickup_spots[randi() % pickup_spots.size()]
 	var ptype = OffroadPickup.PickupType.CASH if randf() < 0.65 else OffroadPickup.PickupType.NITRO
 	spawn_pickup(pos, ptype)
+
+func _build_generally_track(data: Dictionary) -> void:
+	var total_w := grid_width * OffroadConfig.TILE_SIZE
+	var total_h := grid_height * OffroadConfig.TILE_SIZE
+	var landmap_img: Image = data.get("landmap_image")
+	if landmap_img:
+		var ltex := ImageTexture.create_from_image(landmap_img)
+		var lmesh := MeshInstance3D.new()
+		lmesh.name = "GenerallyLandmap"
+		var pmesh := PlaneMesh.new()
+		pmesh.size = Vector2(total_w, total_h)
+		lmesh.mesh = pmesh
+		lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = ltex
+		mat.roughness = 0.92
+		lmesh.material_override = mat
+		add_child(lmesh)
+
+	# Perimeter walls around the imported GeneRally arena
+	var body := StaticBody3D.new()
+	body.name = "GenerallyPerimeterWalls"
+	body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
+	body.collision_mask = 0
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.75, 0.22, 0.16)
+	wall_mat.roughness = 0.7
+	var walls := [
+		[Vector3(total_w * 0.5, 0.6, 0.5), Vector3(total_w, 1.2, 1.0)],
+		[Vector3(total_w * 0.5, 0.6, total_h - 0.5), Vector3(total_w, 1.2, 1.0)],
+		[Vector3(0.5, 0.6, total_h * 0.5), Vector3(1.0, 1.2, total_h)],
+		[Vector3(total_w - 0.5, 0.6, total_h * 0.5), Vector3(1.0, 1.2, total_h)]
+	]
+	for w in walls:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(w[1].x, 2.5, w[1].z)
+		col.shape = box
+		col.position = Vector3(w[0].x, 1.25, w[0].z)
+		body.add_child(col)
+		var mi := MeshInstance3D.new()
+		var bmesh := BoxMesh.new()
+		bmesh.size = w[1]
+		mi.mesh = bmesh
+		mi.position = w[0]
+		mi.material_override = wall_mat
+		add_child(mi)
+	add_child(body)
 
 func _build_tire_mark_overlay() -> void:
 	var w := maxi(64, grid_width * MARK_TEX_SCALE)
