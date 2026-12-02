@@ -31,6 +31,8 @@ var pickup_spots: Array[Vector3] = []
 var grid_width: int = 7
 var grid_height: int = 6
 var _road_bounds: Rect2 = Rect2(1.0, 1.0, 5.0, 4.0)
+var _shortcut_gates: Array[Dictionary] = []
+var _gate_timer: float = 0.0
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
 	arena_type = type
@@ -112,7 +114,7 @@ func _build_ground_plane() -> void:
 	add_child(grass)
 
 func _is_road_char(ch: String) -> bool:
-	return ch in ["-", "|", "F", "R", "r", "1", "2", "3", "4"]
+	return ch in ["-", "|", "F", "R", "r", "+", "G", "1", "2", "3", "4"]
 
 
 func _cell_char(rows: Array, gx: int, gz: int) -> String:
@@ -175,6 +177,10 @@ func _build_procedural_track(rows: Array) -> void:
 				_add_ramp_trigger(center, true)
 			elif ch == "r":
 				_add_ramp_trigger(center, false)
+			elif ch == "+":
+				_add_procedural_cross_markings(center, is_badlands)
+			elif ch == "G":
+				_add_shortcut_gate(center)
 
 			for dir in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 				if not _is_road_char(_cell_char(rows, gx + dir.x, gz + dir.y)):
@@ -265,6 +271,65 @@ func _add_procedural_prop(center: Vector3, gx: int, gz: int, is_badlands: bool) 
 	add_child(prop)
 
 
+func _add_procedural_cross_markings(center: Vector3, is_badlands: bool) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.55, 0.15, 0.75) if is_badlands else Color(0.95, 0.90, 0.75, 0.65)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for rot_y in [0.0, PI * 0.5]:
+		var stripe := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(6.4, 0.02, 0.45)
+		stripe.mesh = box
+		stripe.position = center + Vector3(0.0, 0.02, 0.0)
+		stripe.rotation.y = rot_y
+		stripe.material_override = mat
+		add_child(stripe)
+
+
+func _add_shortcut_gate(center: Vector3) -> void:
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color(0.25, 0.28, 0.34)
+	for z_off in [-3.4, 3.4]:
+		var post := MeshInstance3D.new()
+		var pmesh := BoxMesh.new()
+		pmesh.size = Vector3(0.7, 1.8, 0.7)
+		post.mesh = pmesh
+		post.position = center + Vector3(0.0, 0.9, z_off)
+		post.material_override = post_mat
+		add_child(post)
+
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.65, 2.2, 6.2)
+	col.shape = shape
+	col.position = center + Vector3(0.0, 1.1, 0.0)
+	body.add_child(col)
+	add_child(body)
+
+	var bar := MeshInstance3D.new()
+	var bmesh := BoxMesh.new()
+	bmesh.size = Vector3(0.45, 0.45, 6.2)
+	bar.mesh = bmesh
+	bar.position = center + Vector3(0.0, 2.2, 0.0)
+	var bar_mat := StandardMaterial3D.new()
+	bar_mat.albedo_color = Color(0.15, 0.90, 0.30)
+	bar_mat.emission_enabled = true
+	bar_mat.emission = Color(0.15, 0.90, 0.30)
+	bar.material_override = bar_mat
+	add_child(bar)
+
+	_shortcut_gates.append({
+		"body": body,
+		"bar": bar,
+		"mat": bar_mat,
+		"base_y": center.y,
+		"open": true
+	})
+
+
 func _build_grid_map(rows: Array) -> void:
 	grid_map = GridMap.new()
 	grid_map.name = "TrackGridMap"
@@ -300,6 +365,16 @@ func _build_grid_map(rows: Array) -> void:
 				"r":
 					grid_map.set_cell_item(cell, ITEM_RAMP, ori_0)
 					_add_ramp_trigger(_cell_to_world(x, z), false)
+				"+":
+					if ResourceLoader.exists("res://models/track-cross.glb"):
+						var cross_scene := load("res://models/track-cross.glb") as PackedScene
+						if cross_scene:
+							var cross_inst := cross_scene.instantiate()
+							cross_inst.position = _cell_to_world(x, z)
+							add_child(cross_inst)
+				"G":
+					grid_map.set_cell_item(cell, ITEM_STRAIGHT, ori_90)
+					_add_shortcut_gate(_cell_to_world(x, z))
 				"1":
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_90)
 				"2":
@@ -558,6 +633,21 @@ func _spawn_initial_pickups() -> void:
 		spawn_pickup(pickup_spots[i], ptype)
 
 func _process(delta: float) -> void:
+	if not _shortcut_gates.is_empty():
+		_gate_timer = fmod(_gate_timer + delta, 6.0)
+		var should_open := (_gate_timer < 3.5)
+		for g in _shortcut_gates:
+			if bool(g["open"]) == should_open:
+				continue
+			g["open"] = should_open
+			var body: StaticBody3D = g["body"]
+			var bar: MeshInstance3D = g["bar"]
+			var mat: StandardMaterial3D = g["mat"]
+			body.collision_layer = 0 if should_open else OffroadConfig.COLLISION_LAYER_WORLD
+			bar.position.y = float(g["base_y"]) + (2.2 if should_open else 0.75)
+			var col := Color(0.15, 0.90, 0.30) if should_open else Color(0.95, 0.20, 0.15)
+			mat.albedo_color = col
+			mat.emission = col
 	pickup_spawn_timer += delta
 	if pickup_spawn_timer >= 6.0:
 		pickup_spawn_timer = 0.0
