@@ -6,7 +6,7 @@ extends RefCounted
 
 const OffroadConfig = preload("res://scripts/offroad_config.gd")
 
-const ARENA_WIDTH_M := 110.0
+const ARENA_WIDTH_M := 120.0
 const ARENA_HEIGHT_M := 70.0
 const TEX_SIZE := 256
 
@@ -132,13 +132,13 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 		"spline_theme": theme,
 		"default_surface": default_surf,
 		"grid": [
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"..........."
+			"............",
+			"............",
+			"............",
+			"............",
+			"............",
+			"............",
+			"............"
 		],
 		"start_pos": start_pos,
 		"start_yaw": start_yaw,

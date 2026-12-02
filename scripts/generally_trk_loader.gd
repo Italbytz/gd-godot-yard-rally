@@ -8,7 +8,7 @@ const OffroadConfig = preload("res://scripts/offroad_config.gd")
 
 const USER_TRACK_DIR := "user://tracks"
 const SETTINGS_PATH := "user://offroad_settings.cfg"
-const ARENA_WIDTH_M := 110.0
+const ARENA_WIDTH_M := 120.0
 const ARENA_HEIGHT_M := 70.0
 const LANDMAP_SIZE := 512
 
@@ -390,13 +390,13 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"desc": "Importierter GeneRally-Track (.trk) aus user://tracks.",
 		"mode": "generally",
 		"grid": [
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"...........",
-			"..........."
+			"............",
+			"............",
+			"............",
+			"............",
+			"............",
+			"............",
+			"............"
 		],
 		"start_pos": start_pos,
 		"start_yaw": start_yaw,

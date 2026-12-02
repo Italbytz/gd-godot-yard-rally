@@ -120,6 +120,13 @@ func _build_ground_plane() -> void:
 		gmat.albedo_color = Color(0.24, 0.48, 0.24)
 	elif arena_mode == "badlands":
 		gmat.albedo_color = Color(0.46, 0.26, 0.16)
+	elif arena_mode == "generally":
+		var data: Dictionary = TrackDefinition.get_arena_data(arena_type)
+		var limg: Image = data.get("landmap_image")
+		if limg:
+			gmat.albedo_color = limg.get_pixel(2, 2)
+		else:
+			gmat.albedo_color = Color(0.28, 0.50, 0.20)
 	else:
 		gmat.albedo_color = Color(0.45, 0.33, 0.19)
 	gmat.roughness = 0.95
@@ -790,7 +797,7 @@ func get_camera_position() -> Vector3:
 	var focus := get_camera_focus()
 	var road_w := _road_bounds.size.x * OffroadConfig.TILE_SIZE
 	var road_h := _road_bounds.size.y * OffroadConfig.TILE_SIZE
-	var span := maxf(road_w / 1.55, road_h * 1.24)
+	var span := maxf(road_w / 1.72, road_h * 1.12) if arena_mode == "generally" else maxf(road_w / 1.55, road_h * 1.24)
 	return focus + Vector3(0.0, span * 1.18, span * 0.48)
 
 func _spawn_initial_pickups() -> void:
@@ -852,19 +859,19 @@ func _build_generally_track(data: Dictionary) -> void:
 		lmesh.material_override = mat
 		add_child(lmesh)
 
-	# Perimeter walls around the imported GeneRally arena
+	# Subtle low concrete/wood stadium perimeter curb
 	var body := StaticBody3D.new()
 	body.name = "GenerallyPerimeterWalls"
 	body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
 	body.collision_mask = 0
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.75, 0.22, 0.16)
-	wall_mat.roughness = 0.7
+	wall_mat.albedo_color = Color(0.32, 0.24, 0.18)
+	wall_mat.roughness = 0.88
 	var walls := [
-		[Vector3(total_w * 0.5, 0.6, 0.5), Vector3(total_w, 1.2, 1.0)],
-		[Vector3(total_w * 0.5, 0.6, total_h - 0.5), Vector3(total_w, 1.2, 1.0)],
-		[Vector3(0.5, 0.6, total_h * 0.5), Vector3(1.0, 1.2, total_h)],
-		[Vector3(total_w - 0.5, 0.6, total_h * 0.5), Vector3(1.0, 1.2, total_h)]
+		[Vector3(total_w * 0.5, 0.32, 0.35), Vector3(total_w, 0.65, 0.7)],
+		[Vector3(total_w * 0.5, 0.32, total_h - 0.35), Vector3(total_w, 0.65, 0.7)],
+		[Vector3(0.35, 0.32, total_h * 0.5), Vector3(0.7, 0.65, total_h)],
+		[Vector3(total_w - 0.35, 0.32, total_h * 0.5), Vector3(0.7, 0.65, total_h)]
 	]
 	for w in walls:
 		var col := CollisionShape3D.new()
