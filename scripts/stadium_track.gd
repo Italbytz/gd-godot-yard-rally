@@ -735,23 +735,30 @@ func _build_checkpoints(data: Dictionary) -> void:
 		_add_checkpoint_marker(_cell_to_world(cfg["cell"].x, cfg["cell"].y), PI * 0.5 if is_ew else 0.0, minf(9.0, maxf(gsz.x, gsz.z)), cp_idx == 3)
 
 func _add_checkpoint_marker(pos: Vector3, yaw: float, span: float, is_finish: bool) -> void:
+	var center_gh := get_ground_height(pos)
 	var marker := Node3D.new()
-	marker.position = pos
+	marker.position = Vector3(pos.x, center_gh, pos.z)
 	marker.rotation.y = yaw
+
+	var z_axis := Vector3(sin(yaw), 0.0, cos(yaw))
+	var h_neg := get_ground_height(pos - z_axis * (span * 0.425))
+	var h_pos := get_ground_height(pos + z_axis * (span * 0.425))
 
 	var col_rgb := Color(1.0, 0.82, 0.22) if is_finish else Color(0.28, 0.85, 1.0)
 	var strip_mat := StandardMaterial3D.new()
-	strip_mat.albedo_color = Color(col_rgb.r, col_rgb.g, col_rgb.b, 0.22)
+	strip_mat.albedo_color = Color(col_rgb.r, col_rgb.g, col_rgb.b, 0.55)
 	strip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	strip_mat.render_priority = 10
 	strip_mat.emission_enabled = true
 	strip_mat.emission = col_rgb
-	strip_mat.emission_energy_multiplier = 0.4
+	strip_mat.emission_energy_multiplier = 0.65
 
 	var strip := MeshInstance3D.new()
 	var smesh := BoxMesh.new()
-	smesh.size = Vector3(0.45, 0.02, span * 0.85)
+	smesh.size = Vector3(0.65, 0.04, span * 0.85)
 	strip.mesh = smesh
-	strip.position = Vector3(0.0, 0.036, 0.0)
+	strip.position = Vector3(0.0, maxf(center_gh, (h_neg + h_pos) * 0.5) - center_gh + 0.06, 0.0)
+	strip.rotation.x = -atan2(h_pos - h_neg, maxf(0.5, span * 0.85))
 	strip.material_override = strip_mat
 	marker.add_child(strip)
 
@@ -768,7 +775,8 @@ func _add_checkpoint_marker(pos: Vector3, yaw: float, span: float, is_finish: bo
 		pmesh.bottom_radius = 0.22
 		pmesh.height = 0.65
 		pylon.mesh = pmesh
-		pylon.position = Vector3(0.0, 0.32, side_z)
+		var pylon_gh := get_ground_height(pos + z_axis * side_z)
+		pylon.position = Vector3(0.0, pylon_gh - center_gh + 0.32, side_z)
 		pylon.material_override = pylon_mat
 		marker.add_child(pylon)
 
