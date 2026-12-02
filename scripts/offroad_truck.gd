@@ -90,6 +90,7 @@ var ai_waypoint_index: int = 0
 var ai_lane_offset: float = 0.0
 var _stuck_timer: float = 0.0
 var _reverse_recovery_timer: float = 0.0
+var _stuck_recoveries: int = 0
 var other_trucks: Array = []
 var pickup_container: Node3D
 
@@ -412,19 +413,24 @@ func _process_ai(delta: float) -> Vector3:
 	if ai_waypoints.is_empty():
 		return Vector3(1.0, 0.0, 0.0)
 
-	# Stuck-Erkennung: kurz rückwärts freilenken
+	# Stuck-Erkennung: kurz rückwärts freilenken (wechselnde Richtung)
 	if _reverse_recovery_timer > 0.0:
 		_reverse_recovery_timer -= delta
-		return Vector3(-1.0, 0.8 if (truck_id % 2 == 0) else -0.8, 0.0)
+		return Vector3(-1.0, 0.85 if ((truck_id + _stuck_recoveries) % 2 == 0) else -0.85, 0.0)
 
 	if drift_velocity.length() < 2.2:
 		_stuck_timer += delta
-		if _stuck_timer > 0.9:
+		if _stuck_timer > 0.85:
 			_stuck_timer = 0.0
+			_stuck_recoveries += 1
 			_reverse_recovery_timer = 0.55
-			return Vector3(-1.0, 0.8, 0.0)
+			if _stuck_recoveries >= 2:
+				ai_waypoint_index = (ai_waypoint_index + 1) % ai_waypoints.size()
+			return Vector3(-1.0, 0.85 if ((truck_id + _stuck_recoveries) % 2 == 0) else -0.85, 0.0)
 	else:
 		_stuck_timer = 0.0
+		if drift_velocity.length() > 8.0:
+			_stuck_recoveries = 0
 
 	var wp_base := ai_waypoints[ai_waypoint_index]
 	var next_wp := ai_waypoints[(ai_waypoint_index + 1) % ai_waypoints.size()]

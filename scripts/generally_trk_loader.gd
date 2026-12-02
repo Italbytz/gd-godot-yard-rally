@@ -255,10 +255,27 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				elif eid in [23, 25, 26, 27, 28, 29, 30, 32, 34, 36]:
 					etype = "house"
 				if not etype.is_empty():
-					gr_entities.append({"type": etype, "pos": wpos})
 					var ecx := clampi(int((wpos.x / ARENA_WIDTH_M) * 64.0), 0, 63)
 					var ecy := clampi(int((wpos.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
-					cost_grid[ecy * 64 + ecx] = 5000
+					var near_road := false
+					for rdy in range(-1, 2):
+						for rdx in range(-1, 2):
+							var rnx := ecx + rdx
+							var rny := ecy + rdy
+							if rnx >= 0 and rnx < 64 and rny >= 0 and rny < 64 and cost_grid[rny * 64 + rnx] == 1:
+								near_road = true
+								break
+						if near_road:
+							break
+					if (etype != "bush" and near_road) or cost_grid[ecy * 64 + ecx] == 1:
+						continue
+					gr_entities.append({"type": etype, "pos": wpos})
+					for ody in range(-1, 2):
+						for odx in range(-1, 2):
+							var nx := ecx + odx
+							var ny := ecy + ody
+							if nx >= 0 and nx < 64 and ny >= 0 and ny < 64 and cost_grid[ny * 64 + nx] != 1:
+								cost_grid[ny * 64 + nx] = 5000
 
 	# Pitstops
 	if pos + 1 <= bytes.size():
@@ -283,7 +300,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var p1 := _gr_to_arena(x1, y1, world_size)
 			var mid := (p0 + p1) * 0.5
 			var seg := p1 - p0
-			var seg_len := maxf(8.0, seg.length())
+			var seg_len := maxf(18.0, seg.length())
 			var yaw := atan2(seg.x, seg.z)
 			checkpoints_world.append({"pos": mid, "yaw": yaw, "length": seg_len})
 
@@ -328,6 +345,21 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 
 	if waypoints_world.size() < 8:
 		waypoints_world = _build_road_waypoints_from_checkpoints(checkpoints_world, cost_grid)
+	else:
+		# Rotate ai_line so index 0 is the closest waypoint to Start/Finish
+		var sf_p: Vector3 = checkpoints_world[checkpoints_world.size() - 1]["pos"]
+		var best_i := 0
+		var best_d := 1e9
+		for wi in range(waypoints_world.size()):
+			var d := waypoints_world[wi].distance_to(sf_p)
+			if d < best_d:
+				best_d = d
+				best_i = wi
+		if best_i > 0:
+			var rotated: Array[Vector3] = []
+			for wi in range(waypoints_world.size()):
+				rotated.append(waypoints_world[(best_i + wi) % waypoints_world.size()])
+			waypoints_world = rotated
 
 	# GeneRally's last checkpoint is Start/Finish; start there facing cp[0]
 	var start_pos: Vector3 = checkpoints_world[checkpoints_world.size() - 1]["pos"]
@@ -382,6 +414,14 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	}
 
 static func _build_road_waypoints_from_checkpoints(cps: Array, cost_grid: Array[int]) -> Array[Vector3]:
+	# Prefer road centerline over road edges adjacent to grass/trees
+	var nav_cost: Array[int] = cost_grid.duplicate()
+	for cy in range(1, 63):
+		for cx in range(1, 63):
+			var idx := cy * 64 + cx
+			if cost_grid[idx] == 1:
+				if cost_grid[idx - 1] != 1 or cost_grid[idx + 1] != 1 or cost_grid[idx - 64] != 1 or cost_grid[idx + 64] != 1:
+					nav_cost[idx] = 8
 	var result: Array[Vector3] = []
 	var order := [3, 0, 1, 2, 3]
 	var snapped_cps: Array[Vector3] = []
@@ -390,7 +430,7 @@ static func _build_road_waypoints_from_checkpoints(cps: Array, cost_grid: Array[
 	for seg_i in range(order.size() - 1):
 		var a_pos: Vector3 = snapped_cps[order[seg_i]]
 		var b_pos: Vector3 = snapped_cps[order[seg_i + 1]]
-		var seg_pts := _dijkstra_64(a_pos, b_pos, cost_grid)
+		var seg_pts := _dijkstra_64(a_pos, b_pos, nav_cost)
 		for k in range(0, seg_pts.size(), 2):
 			result.append(seg_pts[k])
 		result.append(b_pos)
