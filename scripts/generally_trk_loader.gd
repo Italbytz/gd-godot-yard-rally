@@ -132,6 +132,9 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		return {}
 
 	var landmap := Image.create(LANDMAP_SIZE, LANDMAP_SIZE, false, Image.FORMAT_RGBA8)
+	var cost_grid: Array[int] = []
+	cost_grid.resize(64 * 64)
+	cost_grid.fill(40)
 	var surf_grid_w := 11
 	var surf_grid_h := 7
 	var mud_votes: Array[int] = []
@@ -153,6 +156,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		var entry: Array = GR_PALETTE[col_idx % GR_PALETTE.size()]
 		var col: Color = entry[0]
 		var stype: int = entry[1]
+		var is_road_col := col_idx in [0, 1, 3, 4, 5, 6, 8, 9, 10, 11, 12]
 		for _r in range(run_len):
 			if pixel_idx >= total_pixels:
 				break
@@ -160,6 +164,12 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var py_raw := pixel_idx / LANDMAP_SIZE
 			var py := (LANDMAP_SIZE - 1) - py_raw
 			landmap.set_pixel(px, py, col)
+			var cx := mini(63, (px * 64) / LANDMAP_SIZE)
+			var cy := mini(63, (py * 64) / LANDMAP_SIZE)
+			if is_road_col:
+				cost_grid[cy * 64 + cx] = 1
+			elif stype == OffroadConfig.SurfaceType.WATER:
+				cost_grid[cy * 64 + cx] = 4000
 			var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
 			var gz := mini(surf_grid_h - 1, (py * surf_grid_h) / LANDMAP_SIZE)
 			var cell_i := gz * surf_grid_w + gx
@@ -172,6 +182,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			pixel_idx += 1
 
 	# Heightmap (64x64): render water where height < water_level
+	var deep_water_points: Array = []
 	if pos + 2 > bytes.size():
 		return {}
 	var hm_size := _u16(bytes, pos)
@@ -190,10 +201,19 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 					landmap.set_pixel(px, py, water_col)
 					var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
 					water_votes[gz * surf_grid_w + gx] += 1
+		for cy in range(1, 63, 2):
+			var hy := 63 - cy
+			for cx in range(1, 63, 2):
+				var idx_h := pos + hy * 64 + cx
+				if int(bytes[idx_h]) < water_level:
+					cost_grid[cy * 64 + cx] = 5000
+					if int(bytes[idx_h - 1]) < water_level and int(bytes[idx_h + 1]) < water_level and int(bytes[idx_h - 64]) < water_level and int(bytes[idx_h + 64]) < water_level:
+						deep_water_points.append(Vector3((float(cx) + 0.5) / 64.0 * ARENA_WIDTH_M, 0.0, (float(cy) + 0.5) / 64.0 * ARENA_HEIGHT_M))
 	pos += hm_size
 
 	# Entities (trees, tire stacks, buildings, walls)
 	var tire_stacks: Array = []
+	var gr_entities: Array = []
 	if pos + 2 <= bytes.size():
 		var entity_count := _u16(bytes, pos)
 		pos += 2
@@ -204,10 +224,25 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var ex := _u16(bytes, pos + 2)
 			var ey := _u16(bytes, pos + 4)
 			pos += 8
-			# Map GeneRally tire/hay/cone entity IDs to knockable tire stacks (cap at 16)
+			var wpos := _gr_to_arena(ex, ey, world_size)
 			if eid in [1, 2, 3] and tire_stacks.size() < 16:
-				var wpos := _gr_to_arena(ex, ey, world_size)
 				tire_stacks.append(Vector2(wpos.x / OffroadConfig.TILE_SIZE - 0.5, wpos.z / OffroadConfig.TILE_SIZE - 0.5))
+			elif gr_entities.size() < 120:
+				var etype := ""
+				if eid in [19, 20]:
+					etype = "tree"
+				elif eid in [6, 7]:
+					etype = "bush"
+				elif eid == 14:
+					etype = "grandstand"
+				elif eid in [22, 23, 25, 26, 27, 28, 29, 30, 32, 34, 36]:
+					etype = "house"
+				if not etype.is_empty():
+					gr_entities.append({"type": etype, "pos": wpos})
+					if etype != "bush":
+						var ecx := clampi(int((wpos.x / ARENA_WIDTH_M) * 64.0), 0, 63)
+						var ecy := clampi(int((wpos.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
+						cost_grid[ecy * 64 + ecx] = 5000
 
 	# Pitstops
 	if pos + 1 <= bytes.size():
@@ -271,16 +306,14 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			normalized_cps.append(checkpoints_world[idx])
 		checkpoints_world = normalized_cps
 
-	if waypoints_world.size() < 4:
-		waypoints_world.clear()
-		for cp in checkpoints_world:
-			waypoints_world.append(cp["pos"])
+	if waypoints_world.size() < 8:
+		waypoints_world = _build_road_waypoints_from_checkpoints(checkpoints_world, cost_grid)
 
 	# GeneRally's last checkpoint is Start/Finish; start there facing cp[0]
 	var start_pos: Vector3 = checkpoints_world[checkpoints_world.size() - 1]["pos"]
-	var next_wp: Vector3 = checkpoints_world[0]["pos"]
+	var next_wp: Vector3 = waypoints_world[0] if not waypoints_world.is_empty() else checkpoints_world[0]["pos"]
 	if next_wp.distance_to(start_pos) <= 2.0 and waypoints_world.size() > 1:
-		next_wp = waypoints_world[0]
+		next_wp = waypoints_world[1]
 	var start_yaw := atan2(next_wp.x - start_pos.x, next_wp.z - start_pos.z)
 
 	var mud_cells: Array = []
@@ -319,8 +352,80 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"water_cells": water_cells,
 		"oil_cells": oil_cells,
 		"tire_stacks": tire_stacks,
+		"gr_entities": gr_entities,
+		"deep_water_points": deep_water_points,
 		"pickup_cells": [Vector2(5.0, 5.0), Vector2(8.0, 3.0), Vector2(5.0, 1.0), Vector2(2.0, 3.0)]
 	}
+
+static func _build_road_waypoints_from_checkpoints(cps: Array, cost_grid: Array[int]) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	var order := [3, 0, 1, 2, 3]
+	for seg_i in range(order.size() - 1):
+		var a_pos: Vector3 = cps[order[seg_i]]["pos"]
+		var b_pos: Vector3 = cps[order[seg_i + 1]]["pos"]
+		var seg_pts := _dijkstra_64(a_pos, b_pos, cost_grid)
+		for k in range(0, seg_pts.size(), 3):
+			result.append(seg_pts[k])
+		result.append(b_pos)
+	return result
+
+static func _dijkstra_64(start_w: Vector3, goal_w: Vector3, cost_grid: Array[int]) -> Array[Vector3]:
+	var sx := clampi(int((start_w.x / ARENA_WIDTH_M) * 64.0), 0, 63)
+	var sy := clampi(int((start_w.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
+	var gx := clampi(int((goal_w.x / ARENA_WIDTH_M) * 64.0), 0, 63)
+	var gy := clampi(int((goal_w.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
+	var start_i := sy * 64 + sx
+	var goal_i := gy * 64 + gx
+	if start_i == goal_i:
+		return [goal_w]
+
+	var dist: Array[int] = []
+	var prev: Array[int] = []
+	dist.resize(4096)
+	prev.resize(4096)
+	dist.fill(99999999)
+	prev.fill(-1)
+	dist[start_i] = 0
+
+	var queue: Array[int] = [start_i]
+	var dirs := [-1, 1, -64, 64]
+	while not queue.is_empty():
+		var best_q := 0
+		var best_d := dist[queue[0]]
+		for qi in range(1, queue.size()):
+			var d := dist[queue[qi]]
+			if d < best_d:
+				best_d = d
+				best_q = qi
+		var u := queue[best_q]
+		queue.remove_at(best_q)
+		if u == goal_i:
+			break
+		var ux := u % 64
+		var uy := u / 64
+		for d_off: int in dirs:
+			var nx: int = ux + (d_off if absi(d_off) == 1 else 0)
+			var ny: int = uy + (1 if d_off == 64 else (-1 if d_off == -64 else 0))
+			if nx < 0 or nx >= 64 or ny < 0 or ny >= 64:
+				continue
+			var v: int = ny * 64 + nx
+			var alt := best_d + cost_grid[v]
+			if alt < dist[v]:
+				dist[v] = alt
+				prev[v] = u
+				queue.append(v)
+
+	var path: Array[Vector3] = []
+	var cur := goal_i
+	var guard := 0
+	while cur != -1 and cur != start_i and guard < 4096:
+		var cx := cur % 64
+		var cy := cur / 64
+		path.append(Vector3((float(cx) + 0.5) / 64.0 * ARENA_WIDTH_M, 0.0, (float(cy) + 0.5) / 64.0 * ARENA_HEIGHT_M))
+		cur = prev[cur]
+		guard += 1
+	path.reverse()
+	return path
 
 static func _gr_to_arena(raw_x: int, raw_y: int, _world_size: int) -> Vector3:
 	# GeneRally stores entity/checkpoint/AI coordinates in 0..1024 space (Y=0 is bottom, Y=1024 is top)

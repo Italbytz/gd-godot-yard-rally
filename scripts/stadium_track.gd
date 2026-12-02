@@ -604,17 +604,18 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
+	var show_vis := (arena_mode != "generally")
 	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
 	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
 	var oil_col := Color(0.04, 0.03, 0.06, 0.92)
 	for mc in data["mud_cells"]:
-		_create_surface_zone(_cell_to_world(mc.x, mc.y), OffroadConfig.SurfaceType.MUD, mud_col)
+		_create_surface_zone(_cell_to_world(mc.x, mc.y), OffroadConfig.SurfaceType.MUD, mud_col, show_vis)
 	for wc in data["water_cells"]:
-		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col)
+		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col, show_vis)
 	for oc in data.get("oil_cells", []):
-		_create_surface_zone(_cell_to_world(oc.x, oc.y), OffroadConfig.SurfaceType.OIL, oil_col)
+		_create_surface_zone(_cell_to_world(oc.x, oc.y), OffroadConfig.SurfaceType.OIL, oil_col, show_vis)
 
-func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.SurfaceType, color: Color) -> void:
+func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.SurfaceType, color: Color, show_visual: bool = true) -> void:
 	var area = Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = OffroadConfig.COLLISION_LAYER_TRUCKS
@@ -625,23 +626,24 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 	col.position = world_pos + Vector3(0.0, 1.0, 0.0)
 	area.add_child(col)
 
-	var patch = MeshInstance3D.new()
-	var plane = BoxMesh.new()
-	plane.size = Vector3(6.8, 0.06, 6.8)
-	patch.mesh = plane
-	patch.position = world_pos + Vector3(0.0, 0.04, 0.0)
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if surface_type == OffroadConfig.SurfaceType.OIL:
-		mat.roughness = 0.08
-		mat.metallic = 0.55
-	elif surface_type == OffroadConfig.SurfaceType.WATER:
-		mat.roughness = 0.2
-	else:
-		mat.roughness = 0.95
-	patch.material_override = mat
-	add_child(patch)
+	if show_visual:
+		var patch = MeshInstance3D.new()
+		var plane = BoxMesh.new()
+		plane.size = Vector3(6.8, 0.06, 6.8)
+		patch.mesh = plane
+		patch.position = world_pos + Vector3(0.0, 0.04, 0.0)
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if surface_type == OffroadConfig.SurfaceType.OIL:
+			mat.roughness = 0.08
+			mat.metallic = 0.55
+		elif surface_type == OffroadConfig.SurfaceType.WATER:
+			mat.roughness = 0.2
+		else:
+			mat.roughness = 0.95
+		patch.material_override = mat
+		add_child(patch)
 
 	area.body_entered.connect(func(b):
 		if b is OffroadTruck:
@@ -813,6 +815,101 @@ func _build_generally_track(data: Dictionary) -> void:
 		mi.material_override = wall_mat
 		add_child(mi)
 	add_child(body)
+
+	_spawn_generally_entities(data.get("gr_entities", []))
+	_spawn_generally_water_blockers(data.get("deep_water_points", []))
+
+func _spawn_generally_entities(entities: Array) -> void:
+	if entities.is_empty():
+		return
+	var obs_body := StaticBody3D.new()
+	obs_body.name = "GenerallyEntities"
+	obs_body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
+	obs_body.collision_mask = 0
+
+	var trunk_mat := StandardMaterial3D.new()
+	trunk_mat.albedo_color = Color(0.36, 0.22, 0.12)
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color(0.14, 0.44, 0.16)
+	var house_mat := StandardMaterial3D.new()
+	house_mat.albedo_color = Color(0.72, 0.34, 0.24)
+	var stand_mat := StandardMaterial3D.new()
+	stand_mat.albedo_color = Color(0.22, 0.42, 0.78)
+
+	for ent in entities:
+		var etype: String = str(ent.get("type", "tree"))
+		var pos: Vector3 = ent["pos"]
+		if etype == "tree":
+			var col := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.85
+			cyl.height = 3.0
+			col.shape = cyl
+			col.position = pos + Vector3(0.0, 1.5, 0.0)
+			obs_body.add_child(col)
+
+			var trunk := MeshInstance3D.new()
+			var tmesh := CylinderMesh.new()
+			tmesh.top_radius = 0.25
+			tmesh.bottom_radius = 0.35
+			tmesh.height = 1.6
+			trunk.mesh = tmesh
+			trunk.position = pos + Vector3(0.0, 0.8, 0.0)
+			trunk.material_override = trunk_mat
+			add_child(trunk)
+
+			var crown := MeshInstance3D.new()
+			var cmesh := CylinderMesh.new()
+			cmesh.top_radius = 0.05
+			cmesh.bottom_radius = 1.25
+			cmesh.height = 3.0
+			crown.mesh = cmesh
+			crown.position = pos + Vector3(0.0, 2.8, 0.0)
+			crown.material_override = leaf_mat
+			add_child(crown)
+		elif etype == "bush":
+			var bush := MeshInstance3D.new()
+			var bmesh := SphereMesh.new()
+			bmesh.radius = 0.85
+			bmesh.height = 1.2
+			bush.mesh = bmesh
+			bush.position = pos + Vector3(0.0, 0.5, 0.0)
+			bush.material_override = leaf_mat
+			add_child(bush)
+		else:
+			var sz := Vector3(5.0, 2.6, 3.8) if etype == "grandstand" else Vector3(3.8, 2.4, 3.4)
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(sz.x, 3.0, sz.z)
+			col.shape = box
+			col.position = pos + Vector3(0.0, 1.5, 0.0)
+			obs_body.add_child(col)
+
+			var bldg := MeshInstance3D.new()
+			var bmesh := BoxMesh.new()
+			bmesh.size = sz
+			bldg.mesh = bmesh
+			bldg.position = pos + Vector3(0.0, sz.y * 0.5, 0.0)
+			bldg.material_override = stand_mat if etype == "grandstand" else house_mat
+			add_child(bldg)
+
+	add_child(obs_body)
+
+func _spawn_generally_water_blockers(points: Array) -> void:
+	if points.is_empty():
+		return
+	var wbody := StaticBody3D.new()
+	wbody.name = "GenerallyWaterBlockers"
+	wbody.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
+	wbody.collision_mask = 0
+	for wp in points:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(4.5, 3.0, 4.5)
+		col.shape = box
+		col.position = (wp as Vector3) + Vector3(0.0, 1.5, 0.0)
+		wbody.add_child(col)
+	add_child(wbody)
 
 func _build_tire_mark_overlay() -> void:
 	var w := maxi(64, grid_width * MARK_TEX_SCALE)
