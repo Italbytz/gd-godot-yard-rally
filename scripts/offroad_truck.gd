@@ -200,11 +200,11 @@ func _create_particles(col: Color, pscale: float, amount: int) -> GPUParticles3D
 
 func get_effective_accel() -> float:
 	var lvl = upgrades.get("accel", 1)
-	return OffroadConfig.BASE_ACCEL * (1.0 + (lvl - 1) * 0.12)
+	return OffroadConfig.BASE_ACCEL * (1.0 + (lvl - 1) * 0.18)
 
 func get_effective_max_speed() -> float:
 	var lvl = upgrades.get("top_speed", 1)
-	return OffroadConfig.BASE_MAX_SPEED * (1.0 + (lvl - 1) * 0.10)
+	return OffroadConfig.BASE_MAX_SPEED * (1.0 + (lvl - 1) * 0.065)
 
 func get_effective_grip() -> float:
 	var lvl = upgrades.get("tires", 1)
@@ -212,7 +212,7 @@ func get_effective_grip() -> float:
 
 func get_effective_shock_retention() -> float:
 	var lvl = upgrades.get("shocks", 1)
-	return minf(0.95, 0.55 + (lvl - 1) * 0.10)
+	return minf(1.04, 0.42 + (lvl - 1) * 0.155)
 
 func _physics_process(delta: float) -> void:
 	_update_bolts(delta)
@@ -278,13 +278,14 @@ func _physics_process(delta: float) -> void:
 	# Surface Modifiers
 	var surface_drag := 1.0
 	var surface_grip_mult := 1.0
+	var tire_offroad_bonus := float(upgrades.get("tires", 1) - 1) * 0.06
 	if z_height <= 0.05:
 		match current_surface:
 			OffroadConfig.SurfaceType.MUD:
-				surface_drag = 0.58
+				surface_drag = minf(0.96, 0.58 + tire_offroad_bonus)
 				surface_grip_mult = 0.72
 			OffroadConfig.SurfaceType.WATER:
-				surface_drag = 0.70
+				surface_drag = minf(0.96, 0.70 + tire_offroad_bonus)
 				surface_grip_mult = 0.55
 			OffroadConfig.SurfaceType.ASPHALT:
 				surface_drag = OffroadConfig.ASPHALT_SPEED_MULT
@@ -298,7 +299,7 @@ func _physics_process(delta: float) -> void:
 				if drift_velocity.length() > 4.0:
 					heading_angle += sin(float(Time.get_ticks_msec()) * 0.012 + float(truck_id) * 1.7) * 1.5 * delta
 			OffroadConfig.SurfaceType.GRASS:
-				surface_drag = 0.58
+				surface_drag = minf(0.92, 0.58 + tire_offroad_bonus)
 				surface_grip_mult = 0.68
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
@@ -316,7 +317,7 @@ func _physics_process(delta: float) -> void:
 	var max_spd := get_effective_max_speed() * surface_drag
 	var accel := get_effective_accel()
 	if nitro_active:
-		max_spd = maxf(max_spd, OffroadConfig.NITRO_BOOST_SPEED)
+		max_spd = maxf(max_spd + 6.5, OffroadConfig.NITRO_BOOST_SPEED)
 		accel += OffroadConfig.NITRO_ACCEL_BOOST
 	if is_ai:
 		max_spd *= bot_difficulty
@@ -481,8 +482,9 @@ func _process_ai(delta: float) -> Vector3:
 				if dist > 1.0 and dist < 18.0 and forward_2d.dot(rel / dist) > 0.92:
 					wants_nitro = 1.0
 					break
-	elif dot_val > 0.88 and nitros_remaining > 0 and not nitro_active and randf() < 0.04:
-		wants_nitro = 1.0
+	elif dot_val > 0.94 and nitros_remaining > 0 and not nitro_active and randf() < 0.035:
+		if seg_dir.length() > 4.0 and forward_2d.dot(seg_dir.normalized()) > 0.94:
+			wants_nitro = 1.0
 
 	return Vector3(throttle, steer, wants_nitro)
 
