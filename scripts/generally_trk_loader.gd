@@ -195,13 +195,24 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		return {}
 	if hm_size == 4096 and water_level > 0:
 		var water_col := Color(0.24, 0.58, 0.86)
+		var wl_f := float(water_level)
 		for py in range(LANDMAP_SIZE):
-			var hy := clampi(63 - ((py * 64) / LANDMAP_SIZE), 0, 63)
+			var fy := clampf(63.0 - (float(py) / float(LANDMAP_SIZE - 1)) * 63.0, 0.0, 63.0)
+			var y0 := int(floor(fy))
+			var y1 := mini(63, y0 + 1)
+			var ty := fy - float(y0)
 			var gz := mini(surf_grid_h - 1, (py * surf_grid_h) / LANDMAP_SIZE)
 			for px in range(LANDMAP_SIZE):
-				var hx := clampi((px * 64) / LANDMAP_SIZE, 0, 63)
-				var h_val := int(bytes[pos + hy * 64 + hx])
-				if h_val < water_level:
+				var fx := clampf((float(px) / float(LANDMAP_SIZE - 1)) * 63.0, 0.0, 63.0)
+				var x0 := int(floor(fx))
+				var x1 := mini(63, x0 + 1)
+				var tx := fx - float(x0)
+				var h00 := float(bytes[pos + y0 * 64 + x0])
+				var h10 := float(bytes[pos + y0 * 64 + x1])
+				var h01 := float(bytes[pos + y1 * 64 + x0])
+				var h11 := float(bytes[pos + y1 * 64 + x1])
+				var h_interp := lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), ty)
+				if h_interp < wl_f:
 					landmap.set_pixel(px, py, water_col)
 					var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
 					water_votes[gz * surf_grid_w + gx] += 1
@@ -305,10 +316,14 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			{"pos": Vector3(18.0, 0.0, 35.0), "yaw": PI * 0.5, "length": 16.0}
 		]
 	elif checkpoints_world.size() != 4:
+		# Always preserve the last checkpoint (Start/Finish in GeneRally) as index 3
+		var sf_cp: Dictionary = checkpoints_world[checkpoints_world.size() - 1]
 		var normalized_cps: Array = []
-		for k in range(4):
-			var idx := mini(checkpoints_world.size() - 1, int((float(k) / 4.0) * float(checkpoints_world.size())))
+		var others_count := checkpoints_world.size() - 1
+		for k in range(3):
+			var idx := mini(others_count - 1, int((float(k) / 3.0) * float(others_count)))
 			normalized_cps.append(checkpoints_world[idx])
+		normalized_cps.append(sf_cp)
 		checkpoints_world = normalized_cps
 
 	if waypoints_world.size() < 8:
@@ -369,14 +384,40 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 static func _build_road_waypoints_from_checkpoints(cps: Array, cost_grid: Array[int]) -> Array[Vector3]:
 	var result: Array[Vector3] = []
 	var order := [3, 0, 1, 2, 3]
+	var snapped_cps: Array[Vector3] = []
+	for cp in cps:
+		snapped_cps.append(_snap_to_nearest_road(cp["pos"], cost_grid))
 	for seg_i in range(order.size() - 1):
-		var a_pos: Vector3 = cps[order[seg_i]]["pos"]
-		var b_pos: Vector3 = cps[order[seg_i + 1]]["pos"]
+		var a_pos: Vector3 = snapped_cps[order[seg_i]]
+		var b_pos: Vector3 = snapped_cps[order[seg_i + 1]]
 		var seg_pts := _dijkstra_64(a_pos, b_pos, cost_grid)
-		for k in range(0, seg_pts.size(), 3):
+		for k in range(0, seg_pts.size(), 2):
 			result.append(seg_pts[k])
 		result.append(b_pos)
 	return result
+
+static func _snap_to_nearest_road(world_pos: Vector3, cost_grid: Array[int]) -> Vector3:
+	var cx := clampi(int((world_pos.x / ARENA_WIDTH_M) * 64.0), 0, 63)
+	var cy := clampi(int((world_pos.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
+	if cost_grid[cy * 64 + cx] == 1:
+		return world_pos
+	var best_dist := 999999
+	var best_x := cx
+	var best_y := cy
+	for r in range(1, 14):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var nx := cx + dx
+				var ny := cy + dy
+				if nx >= 0 and nx < 64 and ny >= 0 and ny < 64 and cost_grid[ny * 64 + nx] == 1:
+					var d2 := dx * dx + dy * dy
+					if d2 < best_dist:
+						best_dist = d2
+						best_x = nx
+						best_y = ny
+		if best_dist < 999999:
+			break
+	return Vector3((float(best_x) + 0.5) / 64.0 * ARENA_WIDTH_M, 0.0, (float(best_y) + 0.5) / 64.0 * ARENA_HEIGHT_M)
 
 static func _dijkstra_64(start_w: Vector3, goal_w: Vector3, cost_grid: Array[int]) -> Array[Vector3]:
 	var sx := clampi(int((start_w.x / ARENA_WIDTH_M) * 64.0), 0, 63)

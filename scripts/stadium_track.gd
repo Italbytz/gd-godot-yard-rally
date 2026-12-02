@@ -820,6 +820,39 @@ func _build_generally_track(data: Dictionary) -> void:
 
 	_spawn_generally_entities(data.get("gr_entities", []))
 	_spawn_generally_water_blockers(data.get("deep_water_points", []))
+	if data.has("start_pos"):
+		_add_generally_start_banner(data["start_pos"], float(data.get("start_yaw", 0.0)))
+
+func _add_generally_start_banner(pos: Vector3, yaw: float) -> void:
+	var banner := Node3D.new()
+	banner.position = pos
+	banner.rotation.y = yaw
+	var strip := MeshInstance3D.new()
+	var smesh := BoxMesh.new()
+	smesh.size = Vector3(8.5, 0.04, 1.0)
+	strip.mesh = smesh
+	strip.position = Vector3(0.0, 0.03, 0.0)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.95, 0.95, 0.95)
+	strip.material_override = smat
+	banner.add_child(strip)
+	for side_x in [-4.5, 4.5]:
+		var post := MeshInstance3D.new()
+		var pmesh := CylinderMesh.new()
+		pmesh.top_radius = 0.22
+		pmesh.bottom_radius = 0.25
+		pmesh.height = 3.2
+		post.mesh = pmesh
+		post.position = Vector3(side_x, 1.6, 0.0)
+		banner.add_child(post)
+	var top_bar := MeshInstance3D.new()
+	var bmesh := BoxMesh.new()
+	bmesh.size = Vector3(9.4, 0.65, 0.25)
+	top_bar.mesh = bmesh
+	top_bar.position = Vector3(0.0, 3.1, 0.0)
+	top_bar.material_override = smat
+	banner.add_child(top_bar)
+	add_child(banner)
 
 func _spawn_generally_entities(entities: Array) -> void:
 	if entities.is_empty():
@@ -844,45 +877,45 @@ func _spawn_generally_entities(entities: Array) -> void:
 		if etype == "tree":
 			var col := CollisionShape3D.new()
 			var cyl := CylinderShape3D.new()
-			cyl.radius = 0.85
-			cyl.height = 3.0
+			cyl.radius = 1.25
+			cyl.height = 3.5
 			col.shape = cyl
-			col.position = pos + Vector3(0.0, 1.5, 0.0)
+			col.position = pos + Vector3(0.0, 1.75, 0.0)
 			obs_body.add_child(col)
 
 			var trunk := MeshInstance3D.new()
 			var tmesh := CylinderMesh.new()
-			tmesh.top_radius = 0.25
-			tmesh.bottom_radius = 0.35
-			tmesh.height = 1.6
+			tmesh.top_radius = 0.35
+			tmesh.bottom_radius = 0.48
+			tmesh.height = 2.0
 			trunk.mesh = tmesh
-			trunk.position = pos + Vector3(0.0, 0.8, 0.0)
+			trunk.position = pos + Vector3(0.0, 1.0, 0.0)
 			trunk.material_override = trunk_mat
 			add_child(trunk)
 
 			var crown := MeshInstance3D.new()
 			var cmesh := CylinderMesh.new()
-			cmesh.top_radius = 0.05
-			cmesh.bottom_radius = 1.25
-			cmesh.height = 3.0
+			cmesh.top_radius = 0.08
+			cmesh.bottom_radius = 2.15
+			cmesh.height = 5.4
 			crown.mesh = cmesh
-			crown.position = pos + Vector3(0.0, 2.8, 0.0)
+			crown.position = pos + Vector3(0.0, 4.2, 0.0)
 			crown.material_override = leaf_mat
 			add_child(crown)
 		elif etype == "bush":
 			var col := CollisionShape3D.new()
 			var sph := SphereShape3D.new()
-			sph.radius = 0.78
+			sph.radius = 1.2
 			col.shape = sph
-			col.position = pos + Vector3(0.0, 0.7, 0.0)
+			col.position = pos + Vector3(0.0, 0.9, 0.0)
 			obs_body.add_child(col)
 
 			var bush := MeshInstance3D.new()
 			var bmesh := SphereMesh.new()
-			bmesh.radius = 0.85
-			bmesh.height = 1.2
+			bmesh.radius = 1.35
+			bmesh.height = 1.9
 			bush.mesh = bmesh
-			bush.position = pos + Vector3(0.0, 0.5, 0.0)
+			bush.position = pos + Vector3(0.0, 0.8, 0.0)
 			bush.material_override = leaf_mat
 			add_child(bush)
 		elif etype == "wall":
