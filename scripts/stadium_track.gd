@@ -320,6 +320,18 @@ func _build_grid_map(rows: Array) -> void:
 			elif arena_mode == "badlands" and ch in ["-", "|", "1", "2", "3", "4"]:
 				_add_wasteland_overlay(x, z, ch)
 
+	# Äußeren Rand des 16:9-Bildschirms nahtlos mit Kenney-Umgebungs-Tiles füllen
+	var pad_x := 4
+	var pad_z := 2
+	for pz in range(-pad_z, grid_height + pad_z):
+		for px in range(-pad_x, grid_width + pad_x):
+			if px >= 0 and px < grid_width and pz >= 0 and pz < grid_height:
+				continue
+			var pcell := Vector3i(px, 0, pz)
+			var h := posmod(px * 7 + pz * 13, 6)
+			var pdeco := ITEM_FOREST if h <= 3 else (ITEM_TENTS if h == 4 else ITEM_EMPTY)
+			grid_map.set_cell_item(pcell, pdeco, ori_0)
+
 
 func _add_asphalt_overlay(gx: int, gz: int, ch: String) -> void:
 	var patch := MeshInstance3D.new()
