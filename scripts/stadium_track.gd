@@ -18,6 +18,7 @@ var arena_type: int = TrackDefinition.ArenaType.OVAL_CLASSIC
 var arena_name: String = "CLASSIC STADIUM OVAL"
 var arena_description: String = ""
 var arena_mode: String = "offroad"
+var is_landmap_track: bool = false
 var default_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 
 var grid_map: GridMap
@@ -50,6 +51,7 @@ func _apply_arena_metadata(data: Dictionary) -> void:
 	arena_name = data["name"]
 	arena_description = data["desc"]
 	arena_mode = str(data.get("mode", "offroad"))
+	is_landmap_track = data.has("landmap_image")
 	if data.has("default_surface"):
 		default_surface = data["default_surface"]
 	elif arena_mode == "sprint":
@@ -76,7 +78,7 @@ func _build_from_definition(type: int) -> void:
 
 	_build_ground_plane()
 	_build_tire_mark_overlay()
-	if arena_mode == "generally":
+	if is_landmap_track:
 		_build_generally_track(data)
 	elif arena_mode == "sprint":
 		_build_grid_map(rows)
@@ -118,20 +120,20 @@ func _build_ground_plane() -> void:
 	var pmesh = PlaneMesh.new()
 	pmesh.size = Vector2(320.0, 320.0)
 	grass.mesh = pmesh
-	var floor_y := -2.8 if arena_mode == "generally" else -0.02
+	var floor_y := -2.8 if is_landmap_track else -0.02
 	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, floor_y, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
 	var gmat = StandardMaterial3D.new()
-	if arena_mode == "sprint":
-		gmat.albedo_color = Color(0.24, 0.48, 0.24)
-	elif arena_mode == "badlands":
-		gmat.albedo_color = Color(0.46, 0.26, 0.16)
-	elif arena_mode == "generally":
+	if is_landmap_track:
 		var data: Dictionary = TrackDefinition.get_arena_data(arena_type)
 		var limg: Image = data.get("landmap_image")
 		if limg:
 			gmat.albedo_color = limg.get_pixel(2, 2)
 		else:
 			gmat.albedo_color = Color(0.28, 0.50, 0.20)
+	elif arena_mode == "sprint":
+		gmat.albedo_color = Color(0.24, 0.48, 0.24)
+	elif arena_mode == "badlands":
+		gmat.albedo_color = Color(0.46, 0.26, 0.16)
 	else:
 		gmat.albedo_color = Color(0.45, 0.33, 0.19)
 	gmat.roughness = 0.92
@@ -624,7 +626,7 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
-	var show_vis := (arena_mode != "generally")
+	var show_vis := not is_landmap_track
 	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
 	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
 	var oil_col := Color(0.04, 0.03, 0.06, 0.92)
@@ -810,7 +812,7 @@ func get_camera_position() -> Vector3:
 	var focus := get_camera_focus()
 	var road_w := _road_bounds.size.x * OffroadConfig.TILE_SIZE
 	var road_h := _road_bounds.size.y * OffroadConfig.TILE_SIZE
-	var span := maxf(road_w / 1.72, road_h * 1.12) if arena_mode == "generally" else maxf(road_w / 1.55, road_h * 1.24)
+	var span := maxf(road_w / 1.72, road_h * 1.12) if is_landmap_track else maxf(road_w / 1.55, road_h * 1.24)
 	return focus + Vector3(0.0, span * 1.18, span * 0.48)
 
 func _spawn_initial_pickups() -> void:

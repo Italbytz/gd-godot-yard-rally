@@ -131,8 +131,8 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 		"id": -1,
 		"name": name_str,
 		"desc": desc_str,
-		"mode": "generally",
-		"spline_theme": theme,
+		"mode": theme,
+		"format": "spline",
 		"default_surface": default_surf,
 		"grid": [
 			"............",

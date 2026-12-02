@@ -50,7 +50,7 @@ func _test_track_definitions() -> bool:
 		assert(data.get("waypoints_grid", data.get("waypoints_world", [])).size() >= 8)
 		assert(data.get("checkpoints_grid", data.get("checkpoints_world", [])).size() == 4)
 		# Validate that every grid waypoint lies on a valid road cell
-		if data.has("waypoints_grid") and str(data.get("mode", "offroad")) != "generally":
+		if data.has("waypoints_grid") and not data.has("landmap_image"):
 			var rows: Array = data["grid"]
 			for wp: Vector2 in data["waypoints_grid"]:
 				var gx := clampi(int(round(wp.x)), 0, rows[0].length() - 1)
@@ -202,7 +202,9 @@ func _test_main_orchestration() -> bool:
 	game.ui_arena_picker.set_filter("Super Sprint")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() == 4)
 	game.ui_arena_picker.set_filter("Offroad")
-	assert(game.ui_arena_picker.get_filtered_arenas().size() == 7)
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 6)
+	game.ui_arena_picker.set_filter("Rally")
+	assert(game.ui_arena_picker.get_filtered_arenas().size() >= 1)
 	game.ui_arena_picker.set_filter("Badlands")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
 	game.ui_arena_picker.set_filter("ALLE")
@@ -260,7 +262,7 @@ func _test_generally_trk_import() -> bool:
 	var parsed := GenerallyTrkLoader.parse_trk_bytes(buf, "TEST GR TRACK")
 	assert(not parsed.is_empty())
 	assert(parsed["name"] == "TEST GR TRACK")
-	assert(parsed["mode"] == "generally")
+	assert(parsed["mode"] == "rally")
 	assert(parsed["checkpoints_world"].size() == 4)
 	assert(parsed["waypoints_world"].size() >= 4)
 	assert(parsed["tire_stacks"].size() == 1)

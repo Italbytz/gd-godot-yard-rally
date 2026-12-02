@@ -421,7 +421,7 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				var d := SplineTrackBuilder.build_track({
 					"name": "ALPINE SPLINE RALLY",
 					"desc": "Glatte 16:9-Spline-Rallyestrecke mit weichen S-Kurven und dichtem Tannenwald.",
-					"theme": "offroad",
+					"theme": "rally",
 					"road_half_width": 5.6,
 					"control_points": [
 						Vector2(55.0, 58.0), Vector2(90.0, 56.0), Vector2(96.0, 34.0),

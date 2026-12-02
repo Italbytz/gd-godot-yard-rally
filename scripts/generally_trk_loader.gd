@@ -412,7 +412,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"id": -1,
 		"name": track_name,
 		"desc": "Importierter GeneRally-Track (.trk) aus user://tracks.",
-		"mode": "generally",
+		"mode": "rally",
+		"format": "generally_trk",
 		"grid": [
 			"............",
 			"............",

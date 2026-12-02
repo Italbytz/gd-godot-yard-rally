@@ -218,8 +218,8 @@ func _setup_couch_ui() -> void:
 	var arena_items: Array[Dictionary] = []
 	for i in range(TrackDefinition.get_arena_count()):
 		var d: Dictionary = TrackDefinition.get_arena_data(i)
-		var mode_str := str(d.get("spline_theme", d.get("mode", "offroad")))
-		var mode_tag := "Super Sprint" if mode_str == "sprint" else ("Badlands" if mode_str == "badlands" else ("GeneRally" if mode_str == "generally" else "Offroad"))
+		var mode_str := str(d.get("mode", "offroad"))
+		var mode_tag := "Super Sprint" if mode_str == "sprint" else ("Badlands" if mode_str == "badlands" else ("Rally" if mode_str == "rally" else "Offroad"))
 		var tags: Array[String] = [mode_tag]
 		var g_str := "\n".join(d.get("grid", []))
 		if "R" in g_str or "r" in g_str:
