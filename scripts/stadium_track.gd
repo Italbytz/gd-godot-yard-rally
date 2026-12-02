@@ -845,8 +845,9 @@ func _build_generally_track(data: Dictionary) -> void:
 	var landmap_img: Image = data.get("landmap_image")
 	if landmap_img:
 		var noisy_img := landmap_img.duplicate() as Image
+		noisy_img.resize(noisy_img.get_width() * 2, noisy_img.get_height() * 2, Image.INTERPOLATE_LANCZOS)
 		_apply_micro_noise_to_image(noisy_img, 0.045)
-		_feather_image_edges(noisy_img, 10)
+		_feather_image_edges(noisy_img, 18)
 		var ltex := ImageTexture.create_from_image(noisy_img)
 		var lmesh := MeshInstance3D.new()
 		lmesh.name = "GenerallyLandmap"

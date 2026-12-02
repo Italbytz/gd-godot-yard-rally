@@ -8,7 +8,7 @@ const OffroadConfig = preload("res://scripts/offroad_config.gd")
 
 const ARENA_WIDTH_M := 120.0
 const ARENA_HEIGHT_M := 70.0
-const TEX_SIZE := 256
+const TEX_SIZE := 512
 
 static func build_track(cfg: Dictionary) -> Dictionary:
 	var ctrl_pts: Array = cfg["control_points"]
@@ -40,16 +40,16 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 	landmap.fill(bg_col)
 
 	var road_r_px := (road_half_w / ARENA_WIDTH_M) * float(TEX_SIZE)
-	var border_r_px := road_r_px + 3.5
+	var border_r_px := road_r_px + 6.5
 
-	# Rasterize spline segments onto 512x512 landmap
+	# Rasterize spline segments onto 512x512 landmap with smooth AA edges
 	var n_pts := dense_pts.size()
 	var seg_px: Array[Vector2] = []
 	for p in dense_pts:
 		seg_px.append(Vector2((p.x / ARENA_WIDTH_M) * float(TEX_SIZE), (p.y / ARENA_HEIGHT_M) * float(TEX_SIZE)))
 
-	var pad := int(ceil(border_r_px)) + 2
-	# Pass 1: border/curb around segments
+	var pad := int(ceil(border_r_px)) + 3
+	# Pass 1: border/curb around segments (with 1.5px AA outer edge)
 	for i in range(n_pts):
 		var a := seg_px[i]
 		var b := seg_px[(i + 1) % n_pts]
@@ -60,13 +60,13 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 		for py in range(y0, y1 + 1):
 			for px in range(x0, x1 + 1):
 				var d := sqrt(_dist_sq_segment(Vector2(float(px), float(py)), a, b))
-				if d <= border_r_px:
-					if theme == "sprint" and ((px + py) / 4) % 2 == 0:
-						landmap.set_pixel(px, py, Color(0.92, 0.92, 0.92))
-					else:
-						landmap.set_pixel(px, py, border_col)
+				if d <= border_r_px + 1.5:
+					var t_out := clampf((border_r_px + 1.5 - d) / 1.5, 0.0, 1.0)
+					var bcol := Color(0.92, 0.92, 0.92) if (theme == "sprint" and ((px + py) / 8) % 2 == 0) else border_col
+					var cur := landmap.get_pixel(px, py)
+					landmap.set_pixel(px, py, cur.lerp(bcol, t_out))
 
-	# Pass 2: road surface on top
+	# Pass 2: road surface on top (with 1.5px AA edge)
 	for i in range(n_pts):
 		var a := seg_px[i]
 		var b := seg_px[(i + 1) % n_pts]
@@ -76,8 +76,11 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 		var y1 := mini(TEX_SIZE - 1, int(maxf(a.y, b.y)) + pad)
 		for py in range(y0, y1 + 1):
 			for px in range(x0, x1 + 1):
-				if _dist_sq_segment(Vector2(float(px), float(py)), a, b) <= road_r_px * road_r_px:
-					landmap.set_pixel(px, py, road_col)
+				var d := sqrt(_dist_sq_segment(Vector2(float(px), float(py)), a, b))
+				if d <= road_r_px + 1.5:
+					var t_in := clampf((road_r_px + 1.5 - d) / 1.5, 0.0, 1.0)
+					var cur := landmap.get_pixel(px, py)
+					landmap.set_pixel(px, py, cur.lerp(road_col, t_in))
 
 	# Build 4 evenly spaced checkpoints (index 3 = Start/Finish)
 	var checkpoints_world: Array = []
