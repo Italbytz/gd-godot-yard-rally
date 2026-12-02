@@ -38,6 +38,7 @@ var _mark_texture: ImageTexture
 var _marks_dirty: bool = false
 var _mark_upload_timer: float = 0.0
 var _heightmap_m: PackedFloat32Array = PackedFloat32Array()
+var _water_y: float = -99.0
 const MARK_TEX_SCALE: int = 24
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
@@ -66,6 +67,7 @@ func _build_from_definition(type: int) -> void:
 	var data: Dictionary = TrackDefinition.get_arena_data(type)
 	_apply_arena_metadata(data)
 	_heightmap_m = data.get("heightmap_m", PackedFloat32Array())
+	_water_y = float(data.get("water_y", -99.0))
 
 	var rows: Array = data["grid"]
 	grid_height = rows.size()
@@ -889,7 +891,6 @@ func _build_generally_track(data: Dictionary) -> void:
 	add_child(body)
 
 	_spawn_generally_entities(data.get("gr_entities", []))
-	_spawn_generally_water_blockers(data.get("deep_water_points", []))
 	if data.has("start_pos"):
 		_add_generally_start_banner(data["start_pos"], float(data.get("start_yaw", 0.0)))
 
@@ -1012,22 +1013,6 @@ func _spawn_generally_entities(entities: Array) -> void:
 				add_child(binst)
 
 	add_child(obs_body)
-
-func _spawn_generally_water_blockers(points: Array) -> void:
-	if points.is_empty():
-		return
-	var wbody := StaticBody3D.new()
-	wbody.name = "GenerallyWaterBlockers"
-	wbody.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
-	wbody.collision_mask = 0
-	for wp in points:
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(4.5, 3.0, 4.5)
-		col.shape = box
-		col.position = (wp as Vector3) + Vector3(0.0, 1.5, 0.0)
-		wbody.add_child(col)
-	add_child(wbody)
 
 func _build_grid_scenery(rows: Array) -> void:
 	var entities: Array = []
@@ -1202,6 +1187,11 @@ func get_ground_height(world_pos: Vector3) -> float:
 	var h01 := _heightmap_m[z1 * 64 + x0]
 	var h11 := _heightmap_m[z1 * 64 + x1]
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+func is_water_at(world_pos: Vector3) -> bool:
+	if _water_y <= -50.0 or _heightmap_m.size() != 4096:
+		return false
+	return get_ground_height(world_pos) <= _water_y + 0.08
 
 func get_ground_slope(world_pos: Vector3, heading: float) -> float:
 	if _heightmap_m.size() != 4096:

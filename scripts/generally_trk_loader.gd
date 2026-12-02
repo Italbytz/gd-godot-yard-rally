@@ -188,6 +188,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	# Heightmap (64x64): render water where height < water_level + hillshading + store 3D heights
 	var deep_water_points: Array = []
 	var heightmap_m := PackedFloat32Array()
+	var water_y := -99.0
 	if pos + 2 > bytes.size():
 		return {}
 	var hm_size := _u16(bytes, pos)
@@ -198,7 +199,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		heightmap_m.resize(4096)
 		var base_h := 128.0
 		var h_scale := 0.062
-		var water_y := clampf((float(water_level) - base_h) * h_scale, -2.5, 8.0) if water_level > 0 else -99.0
+		water_y = clampf((float(water_level) - base_h) * h_scale, -2.5, 8.0) if water_level > 0 else -99.0
 		for hy in range(64):
 			var cy := 63 - hy
 			for hx in range(64):
@@ -427,6 +428,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"checkpoints_world": checkpoints_world,
 		"landmap_image": landmap,
 		"heightmap_m": heightmap_m,
+		"water_y": water_y,
 		"mud_cells": mud_cells,
 		"water_cells": water_cells,
 		"oil_cells": oil_cells,

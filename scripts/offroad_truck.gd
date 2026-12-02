@@ -281,13 +281,16 @@ func _physics_process(delta: float) -> void:
 	var surface_grip_mult := 1.0
 	var tire_offroad_bonus := float(upgrades.get("tires", 1) - 1) * 0.06
 	if z_height <= 0.05:
-		match current_surface:
+		var effective_surface := current_surface
+		if track_ref != null and track_ref.has_method("is_water_at") and track_ref.is_water_at(global_position):
+			effective_surface = OffroadConfig.SurfaceType.WATER
+		match effective_surface:
 			OffroadConfig.SurfaceType.MUD:
 				surface_drag = minf(0.96, 0.58 + tire_offroad_bonus)
 				surface_grip_mult = 0.72
 			OffroadConfig.SurfaceType.WATER:
-				surface_drag = minf(0.96, 0.70 + tire_offroad_bonus)
-				surface_grip_mult = 0.55
+				surface_drag = minf(0.65, 0.34 + tire_offroad_bonus * 0.5)
+				surface_grip_mult = 0.45
 			OffroadConfig.SurfaceType.ASPHALT:
 				surface_drag = OffroadConfig.ASPHALT_SPEED_MULT
 				surface_grip_mult = OffroadConfig.ASPHALT_GRIP_MULT
