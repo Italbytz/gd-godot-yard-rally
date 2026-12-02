@@ -50,7 +50,7 @@ Das Spiel unterstützt bis zu 4 gleichzeitige Fahrer:
 ## 🏗️ Architektur & Projektstruktur
 
 ```
-gd-godot-super-offroad/
+gd-godot-couch-rally/
 ├── project.godot            # Engine-Konfiguration & InputMap
 ├── scenes/
 │   ├── main.tscn            # Hauptszene

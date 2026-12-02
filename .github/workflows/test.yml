@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Gameplay & AI Track Feasibility
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import Resources
+        run: godot --headless --path . --import
+
+      - name: Run Gameplay Tests
+        run: godot --headless --path . -s test_gameplay.gd
+
+      - name: Run AI Track Feasibility Tests
+        run: godot --headless --fixed-fps 1000 --path . -s test_ai_tracks.gd
