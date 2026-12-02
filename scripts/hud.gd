@@ -99,7 +99,8 @@ func update_trucks_info(trucks: Array[OffroadTruck], max_laps: int = 3) -> void:
 			var name_tag = "P%d" % (t.truck_id + 1)
 			if t.is_ai and t.truck_id == 3:
 				name_tag = "IRON"
-			card_labels[i].text = "%s: $%d N:%d" % [name_tag, t.cash, t.nitros_remaining]
+			var ammo_or_nitro := ("A:%d" % t.ammo_remaining) if t.weapons_enabled else ("N:%d" % t.nitros_remaining)
+			card_labels[i].text = "%s: $%d %s" % [name_tag, t.cash, ammo_or_nitro]
 		if t.current_lap > leader_lap:
 			leader_lap = t.current_lap
 			

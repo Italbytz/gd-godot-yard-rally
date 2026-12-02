@@ -13,11 +13,20 @@ enum SurfaceType {
 	MUD,
 	WATER,
 	RAMP,
-	ASPHALT
+	ASPHALT,
+	WASTELAND
 }
 
 const ASPHALT_SPEED_MULT: float = 1.22
 const ASPHALT_GRIP_MULT: float = 1.15
+const WASTELAND_SPEED_MULT: float = 1.08
+const WASTELAND_GRIP_MULT: float = 0.90
+
+# --- Badlands Weapons ---
+const BADLANDS_STARTING_AMMO: int = 5
+const BADLANDS_SHOT_SPEED: float = 46.0
+const BADLANDS_SHOT_COOLDOWN: float = 0.45
+const BADLANDS_STUN_DURATION: float = 1.0
 
 # --- 3D GridMap Dimensions ---
 const TILE_SIZE: float = 10.0

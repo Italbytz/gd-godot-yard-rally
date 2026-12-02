@@ -43,10 +43,15 @@ var z_velocity: float = 0.0
 var base_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 var current_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 
-# Nitro State
+# Nitro & Badlands Weapon State
 var nitro_active: bool = false
 var nitro_timer: float = 0.0
 var nitros_remaining: int = OffroadConfig.STARTING_NITROS
+var weapons_enabled: bool = false
+var ammo_remaining: int = 0
+var weapon_cooldown: float = 0.0
+var stun_timer: float = 0.0
+var _active_bolts: Array[Dictionary] = []
 
 # Cash & Upgrades
 var cash: int = 15000
@@ -205,12 +210,25 @@ func get_effective_shock_retention() -> float:
 	return minf(0.95, 0.55 + (lvl - 1) * 0.10)
 
 func _physics_process(delta: float) -> void:
+	_update_bolts(delta)
 	if control_type == ControlType.OFF:
 		return
 
 	if has_finished or is_race_frozen:
 		current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_BRAKE_FORCE * delta)
 		drift_velocity = drift_velocity.move_toward(Vector2.ZERO, OffroadConfig.BASE_BRAKE_FORCE * delta)
+		_update_visuals(delta)
+		return
+
+	if weapon_cooldown > 0.0:
+		weapon_cooldown = maxf(0.0, weapon_cooldown - delta)
+	if stun_timer > 0.0:
+		stun_timer = maxf(0.0, stun_timer - delta)
+		current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_BRAKE_FORCE * 0.6 * delta)
+		heading_angle += 5.5 * delta
+		var stun_vel := Vector2(sin(heading_angle), cos(heading_angle)) * current_speed
+		velocity = Vector3(stun_vel.x, 0.0, stun_vel.y)
+		move_and_slide()
 		_update_visuals(delta)
 		return
 
@@ -231,8 +249,11 @@ func _physics_process(delta: float) -> void:
 
 	steer_input_visual = steer
 
-	if wants_nitro and nitros_remaining > 0 and not nitro_active:
-		activate_nitro()
+	if wants_nitro:
+		if weapons_enabled:
+			fire_weapon()
+		elif nitros_remaining > 0 and not nitro_active:
+			activate_nitro()
 
 	if nitro_active:
 		nitro_timer -= delta
@@ -263,6 +284,9 @@ func _physics_process(delta: float) -> void:
 			OffroadConfig.SurfaceType.ASPHALT:
 				surface_drag = OffroadConfig.ASPHALT_SPEED_MULT
 				surface_grip_mult = OffroadConfig.ASPHALT_GRIP_MULT
+			OffroadConfig.SurfaceType.WASTELAND:
+				surface_drag = OffroadConfig.WASTELAND_SPEED_MULT
+				surface_grip_mult = OffroadConfig.WASTELAND_GRIP_MULT
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:
@@ -406,7 +430,19 @@ func _process_ai(delta: float) -> Vector3:
 	var dot_val := forward_2d.dot(desired_dir)
 	var steer := clampf(cross_val * 2.4, -1.0, 1.0)
 	var throttle := 1.0 if dot_val > 0.1 else 0.45
-	var wants_nitro := 1.0 if (dot_val > 0.88 and nitros_remaining > 0 and not nitro_active and randf() < 0.04) else 0.0
+	var wants_nitro := 0.0
+	if weapons_enabled:
+		if ammo_remaining > 0 and weapon_cooldown <= 0.0:
+			for other in other_trucks:
+				if not is_instance_valid(other) or other == self or other.control_type == ControlType.OFF:
+					continue
+				var rel := Vector2(other.global_position.x - global_position.x, other.global_position.z - global_position.z)
+				var dist := rel.length()
+				if dist > 1.0 and dist < 18.0 and forward_2d.dot(rel / dist) > 0.92:
+					wants_nitro = 1.0
+					break
+	elif dot_val > 0.88 and nitros_remaining > 0 and not nitro_active and randf() < 0.04:
+		wants_nitro = 1.0
 
 	return Vector3(throttle, steer, wants_nitro)
 
@@ -417,6 +453,63 @@ func activate_nitro() -> void:
 	nitro_active = true
 	nitro_timer = OffroadConfig.NITRO_DURATION
 
+
+func fire_weapon() -> bool:
+	if not weapons_enabled or ammo_remaining <= 0 or weapon_cooldown > 0.0:
+		return false
+	ammo_remaining -= 1
+	weapon_cooldown = OffroadConfig.BADLANDS_SHOT_COOLDOWN
+	var dir := Vector3(sin(heading_angle), 0.0, cos(heading_angle)).normalized()
+	var bolt := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.24
+	sphere.height = 0.48
+	bolt.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.45, 0.1)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.4, 0.05)
+	mat.emission_energy_multiplier = 2.5
+	bolt.material_override = mat
+	var origin := global_position if is_inside_tree() else position
+	bolt.position = origin + Vector3(0.0, 0.45, 0.0) + dir * 1.6
+	if get_parent():
+		get_parent().add_child(bolt)
+	_active_bolts.append({"node": bolt, "dir": dir, "ttl": 1.3})
+	return true
+
+
+func apply_weapon_hit() -> void:
+	if stun_timer > 0.0:
+		return
+	stun_timer = OffroadConfig.BADLANDS_STUN_DURATION
+	current_speed *= 0.25
+
+
+func _update_bolts(delta: float) -> void:
+	for i in range(_active_bolts.size() - 1, -1, -1):
+		var b: Dictionary = _active_bolts[i]
+		var node: MeshInstance3D = b["node"]
+		b["ttl"] = float(b["ttl"]) - delta
+		if not is_instance_valid(node) or float(b["ttl"]) <= 0.0:
+			if is_instance_valid(node):
+				node.queue_free()
+			_active_bolts.remove_at(i)
+			continue
+		var dir: Vector3 = b["dir"]
+		node.position += dir * OffroadConfig.BADLANDS_SHOT_SPEED * delta
+		var hit := false
+		for other in other_trucks:
+			if not is_instance_valid(other) or other == self or other.control_type == ControlType.OFF:
+				continue
+			if node.position.distance_to(other.global_position + Vector3(0.0, 0.45, 0.0)) < 1.35:
+				other.apply_weapon_hit()
+				hit = true
+				break
+		if hit:
+			node.queue_free()
+			_active_bolts.remove_at(i)
+
 func launch_ramp() -> void:
 	if z_height <= 0.1 and z_velocity <= 0.0:
 		var speed_ratio := clampf(absf(current_speed) / OffroadConfig.BASE_MAX_SPEED, 0.35, 1.4)
@@ -426,7 +519,10 @@ func collect_pickup(type: int) -> void:
 	if type == OffroadPickup.PickupType.CASH:
 		cash += 2500
 	elif type == OffroadPickup.PickupType.NITRO:
-		nitros_remaining += 1
+		if weapons_enabled:
+			ammo_remaining += 2
+		else:
+			nitros_remaining += 1
 	pickup_collected_sfx.emit(type)
 
 func trigger_checkpoint(cp_index: int) -> void:

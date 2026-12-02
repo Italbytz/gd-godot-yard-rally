@@ -40,8 +40,8 @@ func _test_config() -> bool:
 	return true
 
 func _test_track_definitions() -> bool:
-	print("[2/10] TrackDefinition 9 GridMap Arenas (6 Offroad + 3 Super Sprint)...")
-	assert(TrackDefinition.get_arena_count() == 9)
+	print("[2/10] TrackDefinition 12 GridMap Arenas (6 Offroad + 3 Super Sprint + 3 Badlands)...")
+	assert(TrackDefinition.get_arena_count() == 12)
 	for i in range(TrackDefinition.get_arena_count()):
 		var data := TrackDefinition.get_arena_data(i)
 		assert(data.has("grid") and data["grid"].size() >= 5)
@@ -182,10 +182,21 @@ func _test_main_orchestration() -> bool:
 	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
 	game.ui_arena_picker.set_filter("Offroad")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() == 6)
+	game.ui_arena_picker.set_filter("Badlands")
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
 	game.ui_arena_picker.set_filter("ALLE")
 	game._load_arena(TrackDefinition.ArenaType.SPRINT_SPEEDWAY)
 	assert(game.track.default_surface == OffroadConfig.SurfaceType.ASPHALT)
 	assert(game.trucks[0].current_surface == OffroadConfig.SurfaceType.ASPHALT)
+	assert(game.trucks[0].weapons_enabled == false)
+	game._load_arena(TrackDefinition.ArenaType.BADLANDS_CANYON)
+	assert(game.track.default_surface == OffroadConfig.SurfaceType.WASTELAND)
+	assert(game.trucks[0].weapons_enabled == true)
+	assert(game.trucks[0].ammo_remaining == OffroadConfig.BADLANDS_STARTING_AMMO)
+	assert(game.trucks[0].fire_weapon() == true)
+	assert(game.trucks[0].ammo_remaining == OffroadConfig.BADLANDS_STARTING_AMMO - 1)
+	game.trucks[1].apply_weapon_hit()
+	assert(game.trucks[1].stun_timer > 0.0)
 	game._start_series()
 	assert(game.current_phase == MainOffroadGame.GamePhase.WARMUP)
 	game.couch_lb = load("res://addons/arcade_ui/arcade_rankings.gd").new("test_offroad_%d" % Time.get_ticks_usec())

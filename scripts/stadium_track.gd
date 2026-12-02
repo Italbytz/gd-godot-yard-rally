@@ -33,22 +33,27 @@ var grid_height: int = 6
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
 	arena_type = type
-	var data: Dictionary = TrackDefinition.get_arena_data(type)
+	_apply_arena_metadata(TrackDefinition.get_arena_data(type))
+
+
+func _apply_arena_metadata(data: Dictionary) -> void:
 	arena_name = data["name"]
 	arena_description = data["desc"]
 	arena_mode = str(data.get("mode", "offroad"))
-	default_surface = OffroadConfig.SurfaceType.ASPHALT if arena_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
+	if arena_mode == "sprint":
+		default_surface = OffroadConfig.SurfaceType.ASPHALT
+	elif arena_mode == "badlands":
+		default_surface = OffroadConfig.SurfaceType.WASTELAND
+	else:
+		default_surface = OffroadConfig.SurfaceType.DIRT
+	start_yaw = data["start_yaw"]
 
 func _ready() -> void:
 	_build_from_definition(arena_type)
 
 func _build_from_definition(type: int) -> void:
 	var data: Dictionary = TrackDefinition.get_arena_data(type)
-	arena_name = data["name"]
-	arena_description = data["desc"]
-	arena_mode = str(data.get("mode", "offroad"))
-	default_surface = OffroadConfig.SurfaceType.ASPHALT if arena_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
-	start_yaw = data["start_yaw"]
+	_apply_arena_metadata(data)
 
 	var rows: Array = data["grid"]
 	grid_height = rows.size()
@@ -91,7 +96,12 @@ func _build_ground_plane() -> void:
 	grass.mesh = pmesh
 	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, -0.02, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
 	var gmat = StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.24, 0.48, 0.24) if arena_mode == "sprint" else Color(0.35, 0.52, 0.26)
+	if arena_mode == "sprint":
+		gmat.albedo_color = Color(0.24, 0.48, 0.24)
+	elif arena_mode == "badlands":
+		gmat.albedo_color = Color(0.32, 0.24, 0.18)
+	else:
+		gmat.albedo_color = Color(0.35, 0.52, 0.26)
 	gmat.roughness = 0.95
 	grass.material_override = gmat
 	add_child(grass)
@@ -148,6 +158,8 @@ func _build_grid_map(rows: Array) -> void:
 					grid_map.set_cell_item(cell, deco, ori_0)
 			if arena_mode == "sprint" and ch in ["-", "|", "1", "2", "3", "4"]:
 				_add_asphalt_overlay(x, z, ch)
+			elif arena_mode == "badlands" and ch in ["-", "|", "1", "2", "3", "4"]:
+				_add_wasteland_overlay(x, z, ch)
 
 
 func _add_asphalt_overlay(gx: int, gz: int, ch: String) -> void:
@@ -177,6 +189,38 @@ func _add_asphalt_overlay(gx: int, gz: int, ch: String) -> void:
 		cmat.albedo_color = Color(0.88, 0.20, 0.20) if (gx + gz) % 2 == 0 else Color(0.94, 0.94, 0.94)
 		curb.material_override = cmat
 		add_child(curb)
+
+
+func _add_wasteland_overlay(gx: int, gz: int, ch: String) -> void:
+	var patch := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(OffroadConfig.TILE_SIZE * 0.86, OffroadConfig.TILE_SIZE * 0.86)
+	patch.mesh = plane
+	patch.position = _cell_to_world(gx, gz) + Vector3(0.0, 0.02, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.26, 0.21, 0.19)
+	mat.roughness = 0.88
+	patch.material_override = mat
+	add_child(patch)
+	if ch in ["1", "2", "3", "4"]:
+		var pylon := MeshInstance3D.new()
+		var pmesh := BoxMesh.new()
+		pmesh.size = Vector3(0.8, 0.35, 0.8)
+		pylon.mesh = pmesh
+		var corner_offset := Vector3.ZERO
+		match ch:
+			"1": corner_offset = Vector3(1.0, 0.0, 1.0)
+			"2": corner_offset = Vector3(-1.0, 0.0, 1.0)
+			"3": corner_offset = Vector3(-1.0, 0.0, -1.0)
+			"4": corner_offset = Vector3(1.0, 0.0, -1.0)
+		pylon.position = _cell_to_world(gx, gz) + corner_offset * (OffroadConfig.TILE_SIZE * 0.36) + Vector3(0.0, 0.18, 0.0)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.95, 0.45, 0.10)
+		pmat.emission_enabled = true
+		pmat.emission = Color(0.95, 0.40, 0.05)
+		pmat.emission_energy_multiplier = 1.4
+		pylon.material_override = pmat
+		add_child(pylon)
 
 func _build_spawn_and_waypoints(data: Dictionary) -> void:
 	spawn_positions.clear()

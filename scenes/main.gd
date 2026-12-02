@@ -32,7 +32,7 @@ enum GamePhase {
 var current_phase: GamePhase = GamePhase.LOBBY
 var warmup_timer: float = 0.0
 var selected_arena_idx: int = 0
-var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 var random_arena_order: bool = true
 var _arena_rng := RandomNumberGenerator.new()
 var grand_prix_races: int = 3 # 1 = Single Race, 3 = Mini GP, 6 = Full GP
@@ -152,6 +152,10 @@ func _load_arena(arena_idx: int) -> void:
 		t.ai_waypoint_index = 0
 		t.base_surface = track.default_surface
 		t.current_surface = track.default_surface
+		t.weapons_enabled = (track.arena_mode == "badlands")
+		t.ammo_remaining = OffroadConfig.BADLANDS_STARTING_AMMO if t.weapons_enabled else 0
+		t.weapon_cooldown = 0.0
+		t.stun_timer = 0.0
 
 	_update_arena_ui()
 
@@ -194,7 +198,8 @@ func _setup_couch_ui() -> void:
 	var arena_items: Array[Dictionary] = []
 	for i in range(TrackDefinition.get_arena_count()):
 		var d: Dictionary = TrackDefinition.get_arena_data(i)
-		var mode_tag := "Super Sprint" if str(d.get("mode", "offroad")) == "sprint" else "Offroad"
+		var mode_str := str(d.get("mode", "offroad"))
+		var mode_tag := "Super Sprint" if mode_str == "sprint" else ("Badlands" if mode_str == "badlands" else "Offroad")
 		var tags: Array[String] = [mode_tag]
 		var g_str := "\n".join(d.get("grid", []))
 		if "R" in g_str or "r" in g_str:
