@@ -60,7 +60,10 @@ func _build_from_definition(type: int) -> void:
 	grid_width = rows[0].length() if grid_height > 0 else 7
 
 	_build_ground_plane()
-	_build_grid_map(rows)
+	if arena_mode == "sprint":
+		_build_grid_map(rows)
+	else:
+		_build_procedural_track(rows)
 	_build_spawn_and_waypoints(data)
 	_build_surface_zones(data)
 	_build_checkpoints(data)
@@ -99,12 +102,166 @@ func _build_ground_plane() -> void:
 	if arena_mode == "sprint":
 		gmat.albedo_color = Color(0.24, 0.48, 0.24)
 	elif arena_mode == "badlands":
-		gmat.albedo_color = Color(0.32, 0.24, 0.18)
+		gmat.albedo_color = Color(0.46, 0.26, 0.16)
 	else:
-		gmat.albedo_color = Color(0.35, 0.52, 0.26)
+		gmat.albedo_color = Color(0.45, 0.33, 0.19)
 	gmat.roughness = 0.95
 	grass.material_override = gmat
 	add_child(grass)
+
+func _is_road_char(ch: String) -> bool:
+	return ch in ["-", "|", "F", "R", "r", "1", "2", "3", "4"]
+
+
+func _cell_char(rows: Array, gx: int, gz: int) -> String:
+	if gz < 0 or gz >= rows.size():
+		return "."
+	var row_str: String = rows[gz]
+	if gx < 0 or gx >= row_str.length():
+		return "."
+	return row_str[gx]
+
+
+func _build_procedural_track(rows: Array) -> void:
+	var is_badlands := (arena_mode == "badlands")
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color(0.22, 0.19, 0.18) if is_badlands else Color(0.56, 0.36, 0.21)
+	road_mat.roughness = 0.85 if is_badlands else 0.96
+
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.24, 0.20, 0.22) if is_badlands else Color(0.36, 0.22, 0.12)
+	wall_mat.roughness = 0.65 if is_badlands else 0.90
+
+	var accent_mat := StandardMaterial3D.new()
+	if is_badlands:
+		accent_mat.albedo_color = Color(1.0, 0.45, 0.08)
+		accent_mat.emission_enabled = true
+		accent_mat.emission = Color(1.0, 0.40, 0.05)
+		accent_mat.emission_energy_multiplier = 1.4
+	else:
+		accent_mat.albedo_color = Color(0.88, 0.25, 0.18)
+		accent_mat.roughness = 0.7
+
+	var body := StaticBody3D.new()
+	body.name = "ProceduralTrackWalls"
+	body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
+	body.collision_mask = 0
+	add_child(body)
+
+	var tile := OffroadConfig.TILE_SIZE
+	var half := tile * 0.5
+	for gz in range(rows.size()):
+		var row_str: String = rows[gz]
+		for gx in range(row_str.length()):
+			var ch: String = row_str[gx]
+			var center := _cell_to_world(gx, gz)
+			if not _is_road_char(ch):
+				_add_procedural_prop(center, gx, gz, is_badlands)
+				continue
+
+			var road := MeshInstance3D.new()
+			var pmesh := PlaneMesh.new()
+			pmesh.size = Vector2(tile, tile)
+			road.mesh = pmesh
+			road.position = center + Vector3(0.0, 0.01, 0.0)
+			road.material_override = road_mat
+			add_child(road)
+
+			if ch == "F":
+				_add_procedural_finish(center, is_badlands)
+			elif ch == "R":
+				_add_ramp_trigger(center, true)
+			elif ch == "r":
+				_add_ramp_trigger(center, false)
+
+			for dir in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+				if not _is_road_char(_cell_char(rows, gx + dir.x, gz + dir.y)):
+					_add_edge_barrier(body, center, dir, tile, half, wall_mat, accent_mat, (gx + gz) % 2 == 0)
+
+
+func _add_edge_barrier(body: StaticBody3D, center: Vector3, dir: Vector2i, tile: float, half: float, wall_mat: Material, accent_mat: Material, is_accent: bool) -> void:
+	var horizontal := (dir.y != 0)
+	var wall_size := Vector3(tile, 0.9, 0.65) if horizontal else Vector3(0.65, 0.9, tile)
+	var pos := center + Vector3(dir.x * (half - 0.325), 0.45, dir.y * (half - 0.325))
+
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(wall_size.x, 2.5, wall_size.z)
+	col.shape = shape
+	col.position = Vector3(pos.x, 1.25, pos.z)
+	body.add_child(col)
+
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = wall_size
+	mesh.mesh = box
+	mesh.position = pos
+	mesh.material_override = accent_mat if is_accent else wall_mat
+	add_child(mesh)
+
+
+func _add_procedural_finish(center: Vector3, is_badlands: bool) -> void:
+	var strip := MeshInstance3D.new()
+	var smesh := BoxMesh.new()
+	smesh.size = Vector3(1.6, 0.03, OffroadConfig.TILE_SIZE * 0.86)
+	strip.mesh = smesh
+	strip.position = center + Vector3(0.0, 0.025, 0.0)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.95, 0.55, 0.10) if is_badlands else Color(0.95, 0.95, 0.95)
+	strip.material_override = smat
+	add_child(strip)
+
+	var arch_mat := StandardMaterial3D.new()
+	if is_badlands:
+		arch_mat.albedo_color = Color(0.95, 0.40, 0.05)
+		arch_mat.emission_enabled = true
+		arch_mat.emission = Color(0.95, 0.35, 0.05)
+		arch_mat.emission_energy_multiplier = 1.2
+	else:
+		arch_mat.albedo_color = Color(0.88, 0.22, 0.16)
+
+	for z_off in [-OffroadConfig.TILE_SIZE * 0.42, OffroadConfig.TILE_SIZE * 0.42]:
+		var pillar := MeshInstance3D.new()
+		var pmesh := BoxMesh.new()
+		pmesh.size = Vector3(0.7, 3.6, 0.7)
+		pillar.mesh = pmesh
+		pillar.position = center + Vector3(0.0, 1.8, z_off)
+		pillar.material_override = arch_mat
+		add_child(pillar)
+
+	var beam := MeshInstance3D.new()
+	var bmesh := BoxMesh.new()
+	bmesh.size = Vector3(1.1, 0.9, OffroadConfig.TILE_SIZE * 0.92)
+	beam.mesh = bmesh
+	beam.position = center + Vector3(0.0, 3.6, 0.0)
+	beam.material_override = arch_mat
+	add_child(beam)
+
+
+func _add_procedural_prop(center: Vector3, gx: int, gz: int, is_badlands: bool) -> void:
+	if (gx + gz) % 2 != 0:
+		return
+	var prop := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	if is_badlands:
+		var m := BoxMesh.new()
+		m.size = Vector3(2.2, 1.6 + float((gx * 3 + gz) % 3) * 0.8, 2.2)
+		prop.mesh = m
+		prop.position = center + Vector3(0.0, m.size.y * 0.5, 0.0)
+		mat.albedo_color = Color(0.28, 0.18, 0.14) if (gx + gz) % 4 == 0 else Color(0.20, 0.22, 0.24)
+		mat.roughness = 0.85
+	else:
+		var m := CylinderMesh.new()
+		m.top_radius = 1.1
+		m.bottom_radius = 1.4
+		m.height = 1.3
+		prop.mesh = m
+		prop.position = center + Vector3(0.0, 0.65, 0.0)
+		mat.albedo_color = Color(0.55, 0.42, 0.24) if (gx + gz) % 4 == 0 else Color(0.45, 0.36, 0.28)
+		mat.roughness = 0.95
+	prop.material_override = mat
+	add_child(prop)
+
 
 func _build_grid_map(rows: Array) -> void:
 	grid_map = GridMap.new()
@@ -293,10 +450,12 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
+	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
+	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
 	for mc in data["mud_cells"]:
-		_create_surface_zone(_cell_to_world(mc.x, mc.y), OffroadConfig.SurfaceType.MUD, Color(0.28, 0.18, 0.10, 0.88))
+		_create_surface_zone(_cell_to_world(mc.x, mc.y), OffroadConfig.SurfaceType.MUD, mud_col)
 	for wc in data["water_cells"]:
-		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, Color(0.18, 0.55, 0.85, 0.72))
+		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col)
 
 func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.SurfaceType, color: Color) -> void:
 	var area = Area3D.new()
