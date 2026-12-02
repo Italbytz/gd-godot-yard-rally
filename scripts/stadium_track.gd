@@ -30,6 +30,7 @@ var ai_waypoints: Array[Vector3] = []
 var pickup_spots: Array[Vector3] = []
 var grid_width: int = 7
 var grid_height: int = 6
+var _road_bounds: Rect2 = Rect2(1.0, 1.0, 5.0, 4.0)
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
 	arena_type = type
@@ -58,6 +59,7 @@ func _build_from_definition(type: int) -> void:
 	var rows: Array = data["grid"]
 	grid_height = rows.size()
 	grid_width = rows[0].length() if grid_height > 0 else 7
+	_compute_road_bounds(rows)
 
 	_build_ground_plane()
 	if arena_mode == "sprint":
@@ -511,13 +513,36 @@ func _build_checkpoints(data: Dictionary) -> void:
 		)
 		add_child(cp)
 
+func _compute_road_bounds(rows: Array) -> void:
+	var min_x := grid_width
+	var max_x := -1
+	var min_z := grid_height
+	var max_z := -1
+	for gz in range(rows.size()):
+		var row_str: String = rows[gz]
+		for gx in range(row_str.length()):
+			if _is_road_char(row_str[gx]):
+				min_x = mini(min_x, gx)
+				max_x = maxi(max_x, gx)
+				min_z = mini(min_z, gz)
+				max_z = maxi(max_z, gz)
+	if max_x >= min_x and max_z >= min_z:
+		_road_bounds = Rect2(min_x, min_z, max_x - min_x + 1, max_z - min_z + 1)
+	else:
+		_road_bounds = Rect2(0, 0, grid_width, grid_height)
+
+
 func get_camera_focus() -> Vector3:
-	return Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, 0.0, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
+	var cx := (_road_bounds.position.x + _road_bounds.size.x * 0.5) * OffroadConfig.TILE_SIZE
+	var cz := (_road_bounds.position.y + _road_bounds.size.y * 0.5) * OffroadConfig.TILE_SIZE - 0.5
+	return Vector3(cx, 0.0, cz)
 
 func get_camera_position() -> Vector3:
 	var focus := get_camera_focus()
-	var span := maxf(float(grid_width), float(grid_height) * 1.35) * OffroadConfig.TILE_SIZE
-	return focus + Vector3(0.0, span * 0.92, span * 0.56)
+	var road_w := _road_bounds.size.x * OffroadConfig.TILE_SIZE
+	var road_h := _road_bounds.size.y * OffroadConfig.TILE_SIZE
+	var span := maxf(road_w / 1.55, road_h * 1.24)
+	return focus + Vector3(0.0, span * 1.18, span * 0.48)
 
 func _spawn_initial_pickups() -> void:
 	for i in range(mini(3, pickup_spots.size())):
