@@ -859,14 +859,11 @@ func _build_generally_track(data: Dictionary) -> void:
 		lmesh.material_override = mat
 		add_child(lmesh)
 
-	# Subtle low concrete/wood stadium perimeter curb
+	# Invisible screen-edge perimeter colliders (no visible artificial frame)
 	var body := StaticBody3D.new()
 	body.name = "GenerallyPerimeterWalls"
 	body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
 	body.collision_mask = 0
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.32, 0.24, 0.18)
-	wall_mat.roughness = 0.88
 	var walls := [
 		[Vector3(total_w * 0.5, 0.32, 0.35), Vector3(total_w, 0.65, 0.7)],
 		[Vector3(total_w * 0.5, 0.32, total_h - 0.35), Vector3(total_w, 0.65, 0.7)],
@@ -880,13 +877,6 @@ func _build_generally_track(data: Dictionary) -> void:
 		col.shape = box
 		col.position = Vector3(w[0].x, 1.25, w[0].z)
 		body.add_child(col)
-		var mi := MeshInstance3D.new()
-		var bmesh := BoxMesh.new()
-		bmesh.size = w[1]
-		mi.mesh = bmesh
-		mi.position = w[0]
-		mi.material_override = wall_mat
-		add_child(mi)
 	add_child(body)
 
 	_spawn_generally_entities(data.get("gr_entities", []))
