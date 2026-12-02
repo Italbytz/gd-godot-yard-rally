@@ -62,9 +62,12 @@ func update_trucks_info(trucks: Array[OffroadTruck], max_laps: int = 3) -> void:
 			if t.is_ai and t.truck_id == 3:
 				name_tag = "IRON"
 			var res_count := t.ammo_remaining if t.weapons_enabled else t.nitros_remaining
-			var res_tag := ("AMMO %d" % res_count) if t.weapons_enabled else ("NITRO %d" % res_count)
+			var res_tag := ("A:%d" % res_count) if t.weapons_enabled else ("N:%d" % res_count)
+			var cp_dots := ""
+			for c_i in range(4):
+				cp_dots += "●" if c_i < t.next_checkpoint else "○"
 			var name_lbl: Label = hud_bar._slots[i]["name"]
-			name_lbl.text = "%s · %s" % [name_tag, res_tag]
+			name_lbl.text = "%s L%d %s · %s" % [name_tag, mini(t.current_lap, max_laps), cp_dots, res_tag]
 			hud_bar.set_score(i, t.cash)
 			hud_bar.set_meter(i, clampf(float(res_count) / 5.0, 0.0, 1.0), true)
 		if t.current_lap > leader_lap:

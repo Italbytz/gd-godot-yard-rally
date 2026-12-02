@@ -122,6 +122,17 @@ func _spawn_trucks() -> void:
 				truck.set_control_type(OffroadTruck.ControlType.AI_BOT)
 		truck.lap_completed.connect(_on_truck_lap_completed)
 		truck.race_finished.connect(_on_truck_race_finished)
+		truck.checkpoint_passed.connect(func(tr: OffroadTruck, _cp: int):
+			if not tr.is_ai and sound_manager:
+				sound_manager.play_tone(740.0, 0.06)
+		)
+		truck.checkpoint_missed.connect(func(tr: OffroadTruck, _cp: int):
+			if not tr.is_ai:
+				if sound_manager:
+					sound_manager.play_tone(260.0, 0.14)
+				if hud:
+					hud.show_banner("P%d: CHECKPOINT VERPASST!" % (tr.truck_id + 1), 1.2, Color(1.0, 0.42, 0.25))
+		)
 		truck.bump_occurred.connect(_on_truck_bump)
 		truck.pickup_collected_sfx.connect(func(_t): if sound_manager: sound_manager.play_tone(880.0, 0.10))
 		truck.tire_mark_requested.connect(func(pos: Vector3, heading: float, intensity: float, surface: int):

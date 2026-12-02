@@ -667,7 +667,8 @@ func _build_checkpoints(data: Dictionary) -> void:
 			cp.collision_mask = OffroadConfig.COLLISION_LAYER_TRUCKS
 			var col := CollisionShape3D.new()
 			var box := BoxShape3D.new()
-			box.size = Vector3(3.2, 4.0, float(cfg.get("length", 14.0)))
+			var gate_len := float(cfg.get("length", 14.0))
+			box.size = Vector3(3.2, 4.0, gate_len)
 			col.shape = box
 			col.position = Vector3(0.0, 1.5, 0.0)
 			cp.position = cfg["pos"]
@@ -679,6 +680,7 @@ func _build_checkpoints(data: Dictionary) -> void:
 					b.trigger_checkpoint(cp_idx)
 			)
 			add_child(cp)
+			_add_checkpoint_marker(cp.position, cp.rotation.y, gate_len, cp_idx == wcps.size() - 1)
 		return
 	var cps: Array = data["checkpoints_grid"]
 	for i in range(cps.size()):
@@ -699,6 +701,49 @@ func _build_checkpoints(data: Dictionary) -> void:
 				b.trigger_checkpoint(cp_idx)
 		)
 		add_child(cp)
+		var gsz: Vector3 = cfg["size"]
+		var is_ew := gsz.x >= gsz.z
+		_add_checkpoint_marker(_cell_to_world(cfg["cell"].x, cfg["cell"].y), 0.0 if is_ew else PI * 0.5, minf(9.0, maxf(gsz.x, gsz.z)), cp_idx == 3)
+
+func _add_checkpoint_marker(pos: Vector3, yaw: float, span: float, is_finish: bool) -> void:
+	var marker := Node3D.new()
+	marker.position = pos
+	marker.rotation.y = yaw
+
+	var col_rgb := Color(1.0, 0.82, 0.22) if is_finish else Color(0.28, 0.85, 1.0)
+	var strip_mat := StandardMaterial3D.new()
+	strip_mat.albedo_color = Color(col_rgb.r, col_rgb.g, col_rgb.b, 0.22)
+	strip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	strip_mat.emission_enabled = true
+	strip_mat.emission = col_rgb
+	strip_mat.emission_energy_multiplier = 0.4
+
+	var strip := MeshInstance3D.new()
+	var smesh := BoxMesh.new()
+	smesh.size = Vector3(0.45, 0.02, span * 0.85)
+	strip.mesh = smesh
+	strip.position = Vector3(0.0, 0.036, 0.0)
+	strip.material_override = strip_mat
+	marker.add_child(strip)
+
+	var pylon_mat := StandardMaterial3D.new()
+	pylon_mat.albedo_color = col_rgb
+	pylon_mat.emission_enabled = true
+	pylon_mat.emission = col_rgb
+	pylon_mat.emission_energy_multiplier = 0.8
+	var half_span := span * 0.44
+	for side_z: float in [-half_span, half_span]:
+		var pylon := MeshInstance3D.new()
+		var pmesh := CylinderMesh.new()
+		pmesh.top_radius = 0.16
+		pmesh.bottom_radius = 0.22
+		pmesh.height = 0.65
+		pylon.mesh = pmesh
+		pylon.position = Vector3(0.0, 0.32, side_z)
+		pylon.material_override = pylon_mat
+		marker.add_child(pylon)
+
+	add_child(marker)
 
 func _compute_road_bounds(rows: Array) -> void:
 	var min_x := grid_width

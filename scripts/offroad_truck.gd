@@ -6,6 +6,8 @@ const OffroadPickup = preload("res://scripts/pickup.gd")
 
 signal lap_completed(truck: OffroadTruck, lap: int)
 signal race_finished(truck: OffroadTruck, rank: int)
+signal checkpoint_passed(truck: OffroadTruck, cp_index: int)
+signal checkpoint_missed(truck: OffroadTruck, cp_index: int)
 signal bump_occurred(force: float, pos: Vector3)
 signal pickup_collected_sfx(pickup_type: int)
 signal tire_mark_requested(world_pos: Vector3, heading: float, intensity: float, surface: int)
@@ -562,6 +564,7 @@ func trigger_checkpoint(cp_index: int) -> void:
 		return
 	if cp_index == next_checkpoint:
 		next_checkpoint += 1
+		checkpoint_passed.emit(self, cp_index)
 		if next_checkpoint >= 4:
 			next_checkpoint = 0
 			if current_lap >= OffroadConfig.DEFAULT_TOTAL_LAPS:
@@ -570,6 +573,8 @@ func trigger_checkpoint(cp_index: int) -> void:
 			else:
 				current_lap += 1
 				lap_completed.emit(self, current_lap)
+	elif cp_index != (next_checkpoint + 3) % 4:
+		checkpoint_missed.emit(self, cp_index)
 
 func buy_upgrade(key: String) -> bool:
 	var cur = upgrades.get(key, 1)
