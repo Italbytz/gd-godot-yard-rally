@@ -1146,6 +1146,7 @@ func _make_ground_noise_texture() -> ImageTexture:
 func _feather_image_edges(img: Image, margin_px: int) -> void:
 	var w := img.get_width()
 	var h := img.get_height()
+	var bg_col := img.get_pixel(mini(2, w - 1), mini(2, h - 1))
 	for y in range(h):
 		var dy := mini(y, h - 1 - y)
 		for x in range(w):
@@ -1153,8 +1154,9 @@ func _feather_image_edges(img: Image, margin_px: int) -> void:
 			var edge_d := mini(dx, dy)
 			if edge_d < margin_px:
 				var c := img.get_pixel(x, y)
-				c.a *= float(edge_d) / float(margin_px)
-				img.set_pixel(x, y, c)
+				if absf(c.r - bg_col.r) + absf(c.g - bg_col.g) + absf(c.b - bg_col.b) < 0.22:
+					c.a *= float(edge_d) / float(margin_px)
+					img.set_pixel(x, y, c)
 
 func _apply_micro_noise_to_image(img: Image, strength: float) -> void:
 	var w := img.get_width()

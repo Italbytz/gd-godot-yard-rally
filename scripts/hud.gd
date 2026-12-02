@@ -25,30 +25,6 @@ func _ready() -> void:
 	announcement = ArcadeAnnouncement.new()
 	root_ctrl.add_child(announcement)
 
-	var hint_bg := PanelContainer.new()
-	hint_bg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hint_bg.offset_top = -34
-	hint_bg.offset_bottom = -8
-	hint_bg.offset_left = 140
-	hint_bg.offset_right = -140
-	hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.12, 0.72)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
-	hint_bg.add_theme_stylebox_override("panel", sb)
-	root_ctrl.add_child(hint_bg)
-
-	var hint := Label.new()
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.text = "Steuerung: [WASD / Space] P1  |  [Pfeiltasten / Enter] P2  |  [IKJL / U] P3  |  Gamepads (Analog + A/B/Trigger)"
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.84, 0.89, 0.96, 0.85))
-	hint_bg.add_child(hint)
-
 func show_banner(text: String, duration: float = 2.5, color: Color = Color(1.0, 0.9, 0.2)) -> void:
 	if announcement:
 		announcement.show_banner(text, "", color, duration)
