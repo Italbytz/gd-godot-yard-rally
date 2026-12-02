@@ -72,22 +72,30 @@ static func load_from_dirs(extra_dirs: Array[String] = []) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	var seen_paths: Dictionary = {}
 	for dir_path in dirs:
-		var da := DirAccess.open(dir_path)
-		if da == null:
-			continue
-		da.list_dir_begin()
-		var fname := da.get_next()
-		while fname != "":
-			if not da.current_is_dir() and fname.to_lower().ends_with(".trk"):
-				var full_path := dir_path.path_join(fname)
-				if not seen_paths.has(full_path):
-					seen_paths[full_path] = true
-					var parsed := parse_trk_file(full_path)
-					if not parsed.is_empty():
-						results.append(parsed)
-			fname = da.get_next()
-		da.list_dir_end()
+		_scan_dir_recursive(dir_path, seen_paths, results)
 	return results
+
+static func _scan_dir_recursive(dir_path: String, seen_paths: Dictionary, results: Array[Dictionary]) -> void:
+	var da := DirAccess.open(dir_path)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var fname := da.get_next()
+	while fname != "":
+		if fname.begins_with("."):
+			fname = da.get_next()
+			continue
+		var full_path := dir_path.path_join(fname)
+		if da.current_is_dir():
+			_scan_dir_recursive(full_path, seen_paths, results)
+		elif fname.to_lower().ends_with(".trk"):
+			if not seen_paths.has(full_path):
+				seen_paths[full_path] = true
+				var parsed := parse_trk_file(full_path)
+				if not parsed.is_empty():
+					results.append(parsed)
+		fname = da.get_next()
+	da.list_dir_end()
 
 static func parse_trk_file(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -103,8 +111,9 @@ static func parse_trk_file(path: String) -> Dictionary:
 static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERALLY TRACK") -> Dictionary:
 	if bytes.size() < 24:
 		return {}
-	# Magic header: " GR"
-	if bytes[0] != 0x20 or bytes[1] != 0x47 or bytes[2] != 0x52:
+	# Magic header: GR 1.x uses [ver, sub, 'G', 'R'] (e.g. 0x20 0x01 'G' 'R'), or " GR"
+	var is_gr := (bytes[2] == 0x47 and bytes[3] == 0x52) or (bytes[0] == 0x20 and bytes[1] == 0x47 and bytes[2] == 0x52)
+	if not is_gr:
 		return {}
 
 	var pos := 8 # 4 bytes header + 4 bytes unknown0
@@ -182,8 +191,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var ex := _u16(bytes, pos + 2)
 			var ey := _u16(bytes, pos + 4)
 			pos += 8
-			# Map common GeneRally tire/hay/cone/wall entity IDs to knockable tire stacks
-			if eid in [1, 2, 3, 6, 7, 10, 11, 12]:
+			# Map GeneRally tire/hay/cone entity IDs to knockable tire stacks (cap at 16)
+			if eid in [1, 2, 3] and tire_stacks.size() < 16:
 				var wpos := _gr_to_arena(ex, ey, world_size)
 				tire_stacks.append(Vector2(wpos.x / OffroadConfig.TILE_SIZE - 0.5, wpos.z / OffroadConfig.TILE_SIZE - 0.5))
 
@@ -226,13 +235,14 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	if pos + 2 <= bytes.size():
 		var ai_count := _u16(bytes, pos)
 		pos += 2
-		for _a in range(ai_count):
-			if pos + 4 > bytes.size():
-				break
-			var ax := _u16(bytes, pos)
-			var ay := _u16(bytes, pos + 2)
-			pos += 4
-			waypoints_world.append(_gr_to_arena(ax, ay, world_size))
+		if ai_count <= 256:
+			for _a in range(ai_count):
+				if pos + 4 > bytes.size():
+					break
+				var ax := _u16(bytes, pos)
+				var ay := _u16(bytes, pos + 2)
+				pos += 4
+				waypoints_world.append(_gr_to_arena(ax, ay, world_size))
 
 	if waypoints_world.size() < 4:
 		waypoints_world = [
@@ -301,13 +311,10 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"pickup_cells": [Vector2(5.0, 5.0), Vector2(8.0, 3.0), Vector2(5.0, 1.0), Vector2(2.0, 3.0)]
 	}
 
-static func _gr_to_arena(raw_x: int, raw_y: int, world_size: int) -> Vector3:
-	# GeneRally stores coordinates scaled to world_size * 256 (or 0..world_size*256)
-	var max_coord := float(world_size) * 256.0
-	if max_coord <= 0.0:
-		max_coord = 65535.0
-	var nx := clampf(float(raw_x) / max_coord, 0.04, 0.96)
-	var nz := clampf(float(raw_y) / max_coord, 0.04, 0.96)
+static func _gr_to_arena(raw_x: int, raw_y: int, _world_size: int) -> Vector3:
+	# GeneRally stores entity/checkpoint/AI coordinates in 0..1024 space across the 512x512 map
+	var nx := clampf(float(raw_x) / 1024.0, 0.04, 0.96)
+	var nz := clampf(float(raw_y) / 1024.0, 0.04, 0.96)
 	return Vector3(nx * ARENA_WIDTH_M, 0.0, nz * ARENA_HEIGHT_M)
 
 static func _u16(b: PackedByteArray, off: int) -> int:
