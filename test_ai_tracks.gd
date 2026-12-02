@@ -34,6 +34,7 @@ func _start_arena(idx: int) -> void:
 	_arena_idx = idx
 	_sim_time = 0.0
 	_lap_done = false
+	seed(42)
 
 	_track = StadiumTrack.new(idx)
 	root.add_child(_track)
@@ -43,6 +44,8 @@ func _start_arena(idx: int) -> void:
 	_truck.position = _track.spawn_positions[0]
 	_truck.heading_angle = _track.start_yaw
 	_truck.ai_waypoints = _track.ai_waypoints
+	_truck.ai_lane_offset = 0.0
+	_truck.nitros_remaining = 0
 	_truck.base_surface = _track.default_surface
 	_truck.current_surface = _track.default_surface
 	_truck.is_race_frozen = false

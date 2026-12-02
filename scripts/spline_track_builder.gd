@@ -14,18 +14,29 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 	var ctrl_pts: Array = cfg["control_points"]
 	var road_half_w: float = float(cfg.get("road_half_width", 5.8))
 	var theme: String = str(cfg.get("theme", "offroad"))
+	var biome: String = str(cfg.get("biome", "temperate"))
 	var name_str: String = str(cfg.get("name", "SPLINE CIRCUIT"))
 	var desc_str: String = str(cfg.get("desc", "Prozedurale 16:9-Spline-Strecke mit weichen Kurven."))
 
 	# Sample closed Catmull-Rom spline
 	var dense_pts: Array[Vector2] = _sample_closed_spline(ctrl_pts, 10)
 
-	# Theme colors
+	# Theme & Biome colors
 	var bg_col := Color(0.27, 0.49, 0.20)
 	var road_col := Color(0.45, 0.36, 0.28)
 	var border_col := Color(0.64, 0.54, 0.38)
 	var default_surf := OffroadConfig.SurfaceType.DIRT
-	if theme == "sprint":
+	if biome == "snow":
+		bg_col = Color(0.84, 0.90, 0.95)
+		road_col = Color(0.66, 0.78, 0.88)
+		border_col = Color(0.52, 0.72, 0.88)
+		default_surf = OffroadConfig.SurfaceType.SNOW
+	elif biome == "desert":
+		bg_col = Color(0.76, 0.64, 0.40)
+		road_col = Color(0.56, 0.42, 0.26)
+		border_col = Color(0.68, 0.52, 0.30)
+		default_surf = OffroadConfig.SurfaceType.DIRT
+	elif theme == "sprint":
 		bg_col = Color(0.24, 0.48, 0.22)
 		road_col = Color(0.24, 0.25, 0.28)
 		border_col = Color(0.84, 0.20, 0.16)
@@ -127,11 +138,15 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 				etype = "bush" if rng.randf() < 0.32 else "tree"
 			gr_entities.append({"type": etype, "pos": Vector3(rx, 0.0, rz)})
 
+	if biome == "snow":
+		_paint_grid_puddles(landmap, cfg.get("ice_cells", []), 12, 7, Color(0.58, 0.82, 0.96), 0.52)
+
 	return {
 		"id": -1,
 		"name": name_str,
 		"desc": desc_str,
 		"mode": theme,
+		"biome": biome,
 		"format": "spline",
 		"default_surface": default_surf,
 		"grid": [
@@ -151,6 +166,8 @@ static func build_track(cfg: Dictionary) -> Dictionary:
 		"mud_cells": cfg.get("mud_cells", []),
 		"water_cells": cfg.get("water_cells", []),
 		"oil_cells": cfg.get("oil_cells", []),
+		"snow_cells": cfg.get("snow_cells", []),
+		"ice_cells": cfg.get("ice_cells", []),
 		"tire_stacks": cfg.get("tire_stacks", []),
 		"gr_entities": gr_entities,
 		"pickup_cells": cfg.get("pickup_cells", [Vector2(5.0, 5.0), Vector2(8.0, 3.0), Vector2(5.0, 1.0), Vector2(2.0, 3.0)])

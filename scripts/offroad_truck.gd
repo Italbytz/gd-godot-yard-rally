@@ -152,16 +152,7 @@ func _setup_visuals() -> void:
 	visual_pivot = Node3D.new()
 	add_child(visual_pivot)
 
-	var model_path := OffroadConfig.TRUCK_MODEL_PATHS[truck_id % OffroadConfig.TRUCK_MODEL_PATHS.size()]
-	var scene := load(model_path) as PackedScene
-	if scene:
-		model_root = scene.instantiate()
-		model_root.scale = Vector3(1.6, 1.6, 1.6)
-		visual_pivot.add_child(model_root)
-		wheel_fl = model_root.get_node_or_null("wheel-front-left")
-		wheel_fr = model_root.get_node_or_null("wheel-front-right")
-		wheel_bl = model_root.get_node_or_null("wheel-back-left")
-		wheel_br = model_root.get_node_or_null("wheel-back-right")
+	_rebuild_vehicle_mesh(vehicle_mode)
 
 	# 3. Staub- & Nitro-Partikel
 	smoke_particles = _create_particles(Color(0.65, 0.52, 0.36, 0.55), 0.35, 18)
@@ -615,17 +606,149 @@ func _update_bolts(delta: float) -> void:
 			_active_bolts.remove_at(i)
 
 func apply_arena_mode(mode: String) -> void:
+	if vehicle_mode == mode and model_root != null:
+		return
 	vehicle_mode = mode
-	if model_root:
-		match mode:
-			"rally":
-				model_root.scale = Vector3(1.48, 1.22, 1.65)
-			"sprint":
-				model_root.scale = Vector3(1.65, 1.02, 1.78)
-			"badlands":
-				model_root.scale = Vector3(1.72, 1.38, 1.55)
-			_:
-				model_root.scale = Vector3(1.6, 1.6, 1.6)
+	if visual_pivot:
+		_rebuild_vehicle_mesh(mode)
+
+func _add_part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation = rot
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+func _make_wheel(parent: Node3D, pos: Vector3, radius: float, width: float, tire_mat: Material, rim_mat: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = pos
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = width
+	cyl.radial_segments = 14
+	_add_part(pivot, cyl, Vector3.ZERO, tire_mat, Vector3(0.0, 0.0, PI * 0.5))
+	var rim := CylinderMesh.new()
+	rim.top_radius = radius * 0.56
+	rim.bottom_radius = radius * 0.56
+	rim.height = width + 0.03
+	rim.radial_segments = 10
+	_add_part(pivot, rim, Vector3.ZERO, rim_mat, Vector3(0.0, 0.0, PI * 0.5))
+	parent.add_child(pivot)
+	return pivot
+
+func _rebuild_vehicle_mesh(mode: String) -> void:
+	if model_root and is_instance_valid(model_root):
+		model_root.queue_free()
+		visual_pivot.remove_child(model_root)
+	model_root = Node3D.new()
+	model_root.name = "VehicleMesh_" + mode
+	visual_pivot.add_child(model_root)
+
+	var pcol: Color = OffroadConfig.TRUCK_COLORS[truck_id % OffroadConfig.TRUCK_COLORS.size()]
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = pcol
+	body_mat.roughness = 0.42
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.14, 0.15, 0.17)
+	dark_mat.roughness = 0.72
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.16, 0.24, 0.32)
+	glass_mat.roughness = 0.18
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = Color(0.92, 0.92, 0.94)
+	trim_mat.roughness = 0.35
+	var tire_mat := StandardMaterial3D.new()
+	tire_mat.albedo_color = Color(0.10, 0.10, 0.12)
+	tire_mat.roughness = 0.88
+
+	if mode == "sprint":
+		# Formula / Arcade Racer: low nose, front/rear wings, wide slicks
+		var tub := BoxMesh.new()
+		tub.size = Vector3(0.82, 0.28, 2.05)
+		_add_part(model_root, tub, Vector3(0.0, 0.32, 0.0), body_mat)
+		var nose := BoxMesh.new()
+		nose.size = Vector3(0.46, 0.22, 0.75)
+		_add_part(model_root, nose, Vector3(0.0, 0.28, 1.15), body_mat)
+		var fwing := BoxMesh.new()
+		fwing.size = Vector3(1.52, 0.08, 0.34)
+		_add_part(model_root, fwing, Vector3(0.0, 0.19, 1.38), trim_mat)
+		var rwing := BoxMesh.new()
+		rwing.size = Vector3(1.55, 0.10, 0.38)
+		_add_part(model_root, rwing, Vector3(0.0, 0.74, -1.02), body_mat)
+		var rpost := BoxMesh.new()
+		rpost.size = Vector3(0.42, 0.32, 0.12)
+		_add_part(model_root, rpost, Vector3(0.0, 0.54, -1.02), dark_mat)
+		var helmet := SphereMesh.new()
+		helmet.radius = 0.22
+		helmet.height = 0.42
+		_add_part(model_root, helmet, Vector3(0.0, 0.56, -0.08), trim_mat)
+		wheel_fl = _make_wheel(model_root, Vector3(0.76, 0.32, 0.85), 0.32, 0.30, tire_mat, trim_mat)
+		wheel_fr = _make_wheel(model_root, Vector3(-0.76, 0.32, 0.85), 0.32, 0.30, tire_mat, trim_mat)
+		wheel_bl = _make_wheel(model_root, Vector3(0.80, 0.35, -0.78), 0.35, 0.36, tire_mat, trim_mat)
+		wheel_br = _make_wheel(model_root, Vector3(-0.80, 0.35, -0.78), 0.35, 0.36, tire_mat, trim_mat)
+	elif mode == "rally":
+		# Rally Car: sleek coupe, windshield, roof scoop, rear spoiler
+		var chassis := BoxMesh.new()
+		chassis.size = Vector3(1.26, 0.38, 2.30)
+		_add_part(model_root, chassis, Vector3(0.0, 0.42, 0.0), body_mat)
+		var cabin := BoxMesh.new()
+		cabin.size = Vector3(1.06, 0.34, 1.15)
+		_add_part(model_root, cabin, Vector3(0.0, 0.76, -0.08), glass_mat)
+		var roof := BoxMesh.new()
+		roof.size = Vector3(1.02, 0.08, 0.92)
+		_add_part(model_root, roof, Vector3(0.0, 0.94, -0.10), body_mat)
+		var scoop := BoxMesh.new()
+		scoop.size = Vector3(0.30, 0.12, 0.32)
+		_add_part(model_root, scoop, Vector3(0.0, 1.01, -0.05), trim_mat)
+		var wing := BoxMesh.new()
+		wing.size = Vector3(1.24, 0.10, 0.28)
+		_add_part(model_root, wing, Vector3(0.0, 0.82, -1.06), dark_mat)
+		wheel_fl = _make_wheel(model_root, Vector3(0.68, 0.34, 0.76), 0.34, 0.24, tire_mat, trim_mat)
+		wheel_fr = _make_wheel(model_root, Vector3(-0.68, 0.34, 0.76), 0.34, 0.24, tire_mat, trim_mat)
+		wheel_bl = _make_wheel(model_root, Vector3(0.68, 0.34, -0.76), 0.34, 0.24, tire_mat, trim_mat)
+		wheel_br = _make_wheel(model_root, Vector3(-0.68, 0.34, -0.76), 0.34, 0.24, tire_mat, trim_mat)
+	elif mode == "badlands":
+		# Combat Buggy: exposed cage, sloped hood, twin roof guns, big rear tires
+		var hull := BoxMesh.new()
+		hull.size = Vector3(1.18, 0.36, 2.20)
+		_add_part(model_root, hull, Vector3(0.0, 0.44, -0.05), body_mat)
+		var cage := BoxMesh.new()
+		cage.size = Vector3(0.92, 0.36, 1.05)
+		_add_part(model_root, cage, Vector3(0.0, 0.78, -0.15), dark_mat)
+		var bumper := BoxMesh.new()
+		bumper.size = Vector3(1.28, 0.16, 0.24)
+		_add_part(model_root, bumper, Vector3(0.0, 0.36, 1.12), dark_mat)
+		var gun_cyl := CylinderMesh.new()
+		gun_cyl.top_radius = 0.05
+		gun_cyl.bottom_radius = 0.06
+		gun_cyl.height = 0.75
+		_add_part(model_root, gun_cyl, Vector3(0.18, 1.02, 0.12), trim_mat, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_part(model_root, gun_cyl, Vector3(-0.18, 1.02, 0.12), trim_mat, Vector3(PI * 0.5, 0.0, 0.0))
+		wheel_fl = _make_wheel(model_root, Vector3(0.72, 0.35, 0.80), 0.35, 0.26, tire_mat, dark_mat)
+		wheel_fr = _make_wheel(model_root, Vector3(-0.72, 0.35, 0.80), 0.35, 0.26, tire_mat, dark_mat)
+		wheel_bl = _make_wheel(model_root, Vector3(0.78, 0.44, -0.76), 0.44, 0.34, tire_mat, dark_mat)
+		wheel_br = _make_wheel(model_root, Vector3(-0.78, 0.44, -0.76), 0.44, 0.34, tire_mat, dark_mat)
+	else:
+		# Stadium Offroad Trophy Truck: tall suspension, cab + bed, roll bar
+		var body_box := BoxMesh.new()
+		body_box.size = Vector3(1.30, 0.46, 2.36)
+		_add_part(model_root, body_box, Vector3(0.0, 0.56, 0.0), body_mat)
+		var cab := BoxMesh.new()
+		cab.size = Vector3(1.16, 0.42, 0.92)
+		_add_part(model_root, cab, Vector3(0.0, 0.96, 0.16), glass_mat)
+		var roof := BoxMesh.new()
+		roof.size = Vector3(1.14, 0.10, 0.86)
+		_add_part(model_root, roof, Vector3(0.0, 1.18, 0.16), body_mat)
+		var rollbar := BoxMesh.new()
+		rollbar.size = Vector3(1.10, 0.36, 0.16)
+		_add_part(model_root, rollbar, Vector3(0.0, 0.94, -0.56), trim_mat)
+		wheel_fl = _make_wheel(model_root, Vector3(0.76, 0.42, 0.80), 0.42, 0.30, tire_mat, trim_mat)
+		wheel_fr = _make_wheel(model_root, Vector3(-0.76, 0.42, 0.80), 0.42, 0.30, tire_mat, trim_mat)
+		wheel_bl = _make_wheel(model_root, Vector3(0.76, 0.42, -0.78), 0.42, 0.30, tire_mat, trim_mat)
+		wheel_br = _make_wheel(model_root, Vector3(-0.76, 0.42, -0.78), 0.42, 0.30, tire_mat, trim_mat)
 
 func launch_ramp() -> void:
 	if z_height <= 0.1 and z_velocity <= 0.0:

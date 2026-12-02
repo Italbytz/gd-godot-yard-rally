@@ -29,7 +29,9 @@ enum ArenaType {
 	BADLANDS_REACTOR,
 	BADLANDS_WASTELAND,
 	SPLINE_ALPINE_RALLY,
-	SPLINE_GP_HAIRPINS
+	SPLINE_GP_HAIRPINS,
+	SPLINE_SNOW_RALLY,
+	SPLINE_DESERT_CANYON
 }
 
 const GenerallyTrkLoader = preload("res://scripts/generally_trk_loader.gd")
@@ -452,6 +454,44 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				d["id"] = ArenaType.SPLINE_GP_HAIRPINS
 				_spline_cache[ArenaType.SPLINE_GP_HAIRPINS] = d
 			return _spline_cache[ArenaType.SPLINE_GP_HAIRPINS]
+		ArenaType.SPLINE_SNOW_RALLY:
+			if not _spline_cache.has(ArenaType.SPLINE_SNOW_RALLY):
+				var d := SplineTrackBuilder.build_track({
+					"name": "NORDIC ICE RALLY",
+					"desc": "Verschneite 16:9-Winterrallye mit glatten Eispassagen und schnellen Drifts.",
+					"theme": "rally",
+					"biome": "snow",
+					"road_half_width": 5.8,
+					"control_points": [
+						Vector2(56.0, 58.0), Vector2(96.0, 54.0), Vector2(98.0, 22.0),
+						Vector2(70.0, 14.0), Vector2(48.0, 28.0), Vector2(26.0, 14.0),
+						Vector2(14.0, 34.0), Vector2(22.0, 56.0)
+					],
+					"ice_cells": [Vector2(7.0, 1.5), Vector2(2.0, 4.5)],
+					"tire_stacks": [Vector2(9.2, 4.8), Vector2(4.8, 2.2), Vector2(1.8, 2.8)]
+				})
+				d["id"] = ArenaType.SPLINE_SNOW_RALLY
+				_spline_cache[ArenaType.SPLINE_SNOW_RALLY] = d
+			return _spline_cache[ArenaType.SPLINE_SNOW_RALLY]
+		ArenaType.SPLINE_DESERT_CANYON:
+			if not _spline_cache.has(ArenaType.SPLINE_DESERT_CANYON):
+				var d := SplineTrackBuilder.build_track({
+					"name": "SAHARA DUNES",
+					"desc": "Sonnige Wüstenpiste mit weiten Sandkurven und tiefen Dünen-Passagen.",
+					"theme": "rally",
+					"biome": "desert",
+					"road_half_width": 5.8,
+					"control_points": [
+						Vector2(52.0, 58.0), Vector2(92.0, 56.0), Vector2(102.0, 32.0),
+						Vector2(82.0, 14.0), Vector2(54.0, 18.0), Vector2(36.0, 36.0),
+						Vector2(16.0, 20.0), Vector2(16.0, 52.0)
+					],
+					"mud_cells": [Vector2(8.0, 3.0), Vector2(3.0, 4.0)],
+					"tire_stacks": [Vector2(8.4, 5.2), Vector2(6.0, 1.4), Vector2(1.8, 3.6)]
+				})
+				d["id"] = ArenaType.SPLINE_DESERT_CANYON
+				_spline_cache[ArenaType.SPLINE_DESERT_CANYON] = d
+			return _spline_cache[ArenaType.SPLINE_DESERT_CANYON]
 		_:
 			# OVAL_CLASSIC
 			return {
