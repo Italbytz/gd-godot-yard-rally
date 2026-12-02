@@ -18,6 +18,7 @@ var arena_type: int = TrackDefinition.ArenaType.OVAL_CLASSIC
 var arena_name: String = "CLASSIC STADIUM OVAL"
 var arena_description: String = ""
 var arena_mode: String = "offroad"
+var arena_biome: String = "temperate"
 var is_landmap_track: bool = false
 var default_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 
@@ -51,6 +52,7 @@ func _apply_arena_metadata(data: Dictionary) -> void:
 	arena_name = data["name"]
 	arena_description = data["desc"]
 	arena_mode = str(data.get("mode", "offroad"))
+	arena_biome = str(data.get("biome", "temperate"))
 	is_landmap_track = data.has("landmap_image")
 	if data.has("default_surface"):
 		default_surface = data["default_surface"]
@@ -945,15 +947,17 @@ func _spawn_generally_entities(entities: Array) -> void:
 	var is_badlands := (arena_mode == "badlands")
 	var is_sprint := (arena_mode == "sprint")
 	var is_rally := (arena_mode == "rally")
+	var is_snow := (arena_biome == "snow")
+	var is_desert := (arena_biome == "desert")
 
-	# Shared materials per Grundcharakter
+	# Shared materials per Grundcharakter & Biome
 	var trunk_mat := _make_flat_mat(Color(0.36, 0.24, 0.14), 0.92)
 	var foliage_a := _make_flat_mat(
-		Color(0.46, 0.48, 0.22) if is_badlands else (Color(0.14, 0.42, 0.18) if is_sprint else (Color(0.13, 0.36, 0.17) if is_rally else Color(0.22, 0.44, 0.18))),
+		Color(0.76, 0.85, 0.92) if is_snow else (Color(0.54, 0.50, 0.26) if is_desert else (Color(0.46, 0.48, 0.22) if is_badlands else (Color(0.14, 0.42, 0.18) if is_sprint else (Color(0.13, 0.36, 0.17) if is_rally else Color(0.22, 0.44, 0.18))))),
 		0.88
 	)
 	var foliage_b := _make_flat_mat(
-		Color(0.55, 0.42, 0.24) if is_badlands else (Color(0.18, 0.50, 0.22) if is_sprint else (Color(0.17, 0.44, 0.20) if is_rally else Color(0.28, 0.52, 0.22))),
+		Color(0.90, 0.94, 0.98) if is_snow else (Color(0.68, 0.56, 0.34) if is_desert else (Color(0.55, 0.42, 0.24) if is_badlands else (Color(0.18, 0.50, 0.22) if is_sprint else (Color(0.17, 0.44, 0.20) if is_rally else Color(0.28, 0.52, 0.22))))),
 		0.88
 	)
 	var wall_mat := _make_flat_mat(
@@ -962,11 +966,11 @@ func _spawn_generally_entities(entities: Array) -> void:
 	)
 	var wall_accent := _make_flat_mat(Color(0.92, 0.92, 0.92) if is_sprint else Color(0.34, 0.24, 0.16), 0.80)
 	var bldg_body_mat := _make_flat_mat(
-		Color(0.44, 0.32, 0.26) if is_badlands else (Color(0.84, 0.86, 0.88) if is_sprint else (Color(0.88, 0.84, 0.76) if is_rally else Color(0.78, 0.76, 0.72))),
+		Color(0.84, 0.72, 0.54) if is_desert else (Color(0.44, 0.32, 0.26) if is_badlands else (Color(0.84, 0.86, 0.88) if is_sprint else (Color(0.88, 0.84, 0.76) if is_rally else Color(0.78, 0.76, 0.72)))),
 		0.78
 	)
 	var bldg_roof_mat := _make_flat_mat(
-		Color(0.30, 0.20, 0.16) if is_badlands else (Color(0.16, 0.34, 0.72) if is_sprint else (Color(0.68, 0.22, 0.18) if is_rally else Color(0.80, 0.26, 0.18))),
+		Color(0.86, 0.90, 0.95) if is_snow else (Color(0.62, 0.42, 0.26) if is_desert else (Color(0.30, 0.20, 0.16) if is_badlands else (Color(0.16, 0.34, 0.72) if is_sprint else (Color(0.68, 0.22, 0.18) if is_rally else Color(0.80, 0.26, 0.18))))),
 		0.75
 	)
 

@@ -148,6 +148,10 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 
 	var pixel_idx := 0
 	var total_pixels := LANDMAP_SIZE * LANDMAP_SIZE
+	var tarmac_px := 0
+	var gravel_mud_px := 0
+	var sand_px := 0
+	var snow_ice_px := 0
 	for _i in range(tex_line_count):
 		var packed := _u16(bytes, pos)
 		pos += 2
@@ -159,6 +163,15 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		var col: Color = entry[0]
 		var stype: int = entry[1]
 		var is_road_col := col_idx in [0, 1, 3, 4, 5, 6, 8, 9, 10, 11, 12]
+		var actual_run := mini(run_len, maxi(0, total_pixels - pixel_idx))
+		if col_idx in [0, 1, 8, 9, 10, 11]:
+			tarmac_px += actual_run
+		elif col_idx in [3, 5, 6]:
+			gravel_mud_px += actual_run
+		elif col_idx == 4:
+			sand_px += actual_run
+		elif col_idx in [7, 12]:
+			snow_ice_px += actual_run
 		for _r in range(run_len):
 			if pixel_idx >= total_pixels:
 				break
@@ -408,11 +421,17 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			elif grass_votes[idx] > 1800:
 				grass_cells.append(Vector2(gx, gz))
 
+	var detected_mode := "sprint" if (tarmac_px > gravel_mud_px * 1.4 and tarmac_px > 18000 and snow_ice_px < 20000) else "rally"
+	var detected_biome := "snow" if snow_ice_px > 28000 else ("desert" if sand_px > 45000 else "temperate")
+	var default_surf := OffroadConfig.SurfaceType.ASPHALT if detected_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
+
 	return {
 		"id": -1,
 		"name": track_name,
 		"desc": "Importierter GeneRally-Track (.trk) aus user://tracks.",
-		"mode": "rally",
+		"mode": detected_mode,
+		"biome": detected_biome,
+		"default_surface": default_surf,
 		"format": "generally_trk",
 		"grid": [
 			"............",
