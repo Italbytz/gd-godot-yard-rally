@@ -33,6 +33,8 @@ var current_phase: GamePhase = GamePhase.LOBBY
 var warmup_timer: float = 0.0
 var selected_arena_idx: int = 0
 var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5]
+var random_arena_order: bool = true
+var _arena_rng := RandomNumberGenerator.new()
 var grand_prix_races: int = 3 # 1 = Single Race, 3 = Mini GP, 6 = Full GP
 var current_gp_race: int = 1
 var total_laps: int = OffroadConfig.DEFAULT_TOTAL_LAPS
@@ -78,6 +80,7 @@ func _ready() -> void:
 	add_child(hud)
 
 	_spawn_trucks()
+	_arena_rng.randomize()
 	_load_arena(selected_arena_idx)
 	_setup_couch_ui()
 	_enter_lobby()
@@ -206,6 +209,15 @@ func _setup_couch_ui() -> void:
 			"enabled": arena_pool.has(i),
 		})
 	ui_arena_picker.set_arenas(arena_items)
+	ui_arena_picker.set_extra_actions([
+		{"id": "order", "label": "REIHENFOLGE: ZUFÄLLIG" if random_arena_order else "REIHENFOLGE: DER REIHE NACH"},
+	])
+	ui_arena_picker.action_pressed.connect(func(action_id: String) -> void:
+		if action_id == "order":
+			random_arena_order = not random_arena_order
+			ui_arena_picker.update_extra_action_label("order", "REIHENFOLGE: ZUFÄLLIG" if random_arena_order else "REIHENFOLGE: DER REIHE NACH")
+			_update_menu_summary()
+	)
 	ui_arena_picker.arena_focused.connect(func(aid: String) -> void:
 		_load_arena(int(aid))
 	)
@@ -610,14 +622,26 @@ func _open_speed_shop() -> void:
 	speed_shop.setup_shop_for_players(human_trucks)
 	speed_shop.next_race_requested.connect(_on_next_race_from_shop)
 
+func _next_arena_idx() -> int:
+	if arena_pool.is_empty():
+		return selected_arena_idx + 1
+	if arena_pool.size() == 1:
+		return arena_pool[0]
+	if random_arena_order:
+		var candidates := arena_pool.filter(func(a: int) -> bool: return a != selected_arena_idx)
+		if candidates.is_empty():
+			candidates = arena_pool
+		return candidates[_arena_rng.randi_range(0, candidates.size() - 1)]
+	var pos := arena_pool.find(selected_arena_idx)
+	return arena_pool[(pos + 1) % arena_pool.size()]
+
+
 func _on_next_race_from_shop() -> void:
 	if speed_shop and is_instance_valid(speed_shop):
 		speed_shop.queue_free()
 		speed_shop = null
 	current_gp_race += 1
-	var pos := arena_pool.find(selected_arena_idx)
-	var next_idx := arena_pool[(pos + 1) % arena_pool.size()] if not arena_pool.is_empty() else (selected_arena_idx + 1)
-	_load_arena(next_idx)
+	_load_arena(_next_arena_idx())
 	_start_race()
 
 func _show_match_over() -> void:
