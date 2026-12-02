@@ -123,6 +123,10 @@ func _build_ground_plane() -> void:
 	else:
 		gmat.albedo_color = Color(0.45, 0.33, 0.19)
 	gmat.roughness = 0.95
+	var ntex := _make_ground_noise_texture()
+	if ntex:
+		gmat.albedo_texture = ntex
+		gmat.uv1_scale = Vector3(28.0, 28.0, 1.0)
 	grass.material_override = gmat
 	add_child(grass)
 
@@ -833,7 +837,9 @@ func _build_generally_track(data: Dictionary) -> void:
 	var total_h := grid_height * OffroadConfig.TILE_SIZE
 	var landmap_img: Image = data.get("landmap_image")
 	if landmap_img:
-		var ltex := ImageTexture.create_from_image(landmap_img)
+		var noisy_img := landmap_img.duplicate() as Image
+		_apply_micro_noise_to_image(noisy_img, 0.045)
+		var ltex := ImageTexture.create_from_image(noisy_img)
 		var lmesh := MeshInstance3D.new()
 		lmesh.name = "GenerallyLandmap"
 		var pmesh := PlaneMesh.new()
@@ -920,14 +926,13 @@ func _spawn_generally_entities(entities: Array) -> void:
 	obs_body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
 	obs_body.collision_mask = 0
 
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.36, 0.22, 0.12)
 	var leaf_mat := StandardMaterial3D.new()
 	leaf_mat.albedo_color = Color(0.14, 0.44, 0.16)
-	var house_mat := StandardMaterial3D.new()
-	house_mat.albedo_color = Color(0.72, 0.34, 0.24)
-	var stand_mat := StandardMaterial3D.new()
-	stand_mat.albedo_color = Color(0.22, 0.42, 0.78)
+	var tree_scene := load("res://models/prop-pine-tree.glb") as PackedScene
+	var stand_scene := load("res://models/prop-grandstand.glb") as PackedScene
+	var house_scene := load("res://models/prop-house.glb") as PackedScene
+	var rock_scene := load("res://models/prop-rock-cluster.glb") as PackedScene
+	var is_badlands := (arena_mode == "badlands")
 
 	for ent in entities:
 		var etype: String = str(ent.get("type", "tree"))
@@ -941,25 +946,11 @@ func _spawn_generally_entities(entities: Array) -> void:
 			col.position = pos + Vector3(0.0, 1.75, 0.0)
 			obs_body.add_child(col)
 
-			var trunk := MeshInstance3D.new()
-			var tmesh := CylinderMesh.new()
-			tmesh.top_radius = 0.35
-			tmesh.bottom_radius = 0.48
-			tmesh.height = 2.0
-			trunk.mesh = tmesh
-			trunk.position = pos + Vector3(0.0, 1.0, 0.0)
-			trunk.material_override = trunk_mat
-			add_child(trunk)
-
-			var crown := MeshInstance3D.new()
-			var cmesh := CylinderMesh.new()
-			cmesh.top_radius = 0.08
-			cmesh.bottom_radius = 2.15
-			cmesh.height = 5.4
-			crown.mesh = cmesh
-			crown.position = pos + Vector3(0.0, 4.2, 0.0)
-			crown.material_override = leaf_mat
-			add_child(crown)
+			if tree_scene:
+				var inst := tree_scene.instantiate()
+				inst.position = pos
+				inst.rotation.y = fmod(pos.x * 1.3 + pos.z * 0.7, TAU)
+				add_child(inst)
 		elif etype == "bush":
 			var col := CollisionShape3D.new()
 			var sph := SphereShape3D.new()
@@ -984,12 +975,18 @@ func _spawn_generally_entities(entities: Array) -> void:
 			col.position = pos + Vector3(0.0, 1.25, 0.0)
 			obs_body.add_child(col)
 
-			var wmesh := MeshInstance3D.new()
-			var wbox := BoxMesh.new()
-			wbox.size = Vector3(1.8, 1.1, 1.8)
-			wmesh.mesh = wbox
-			wmesh.position = pos + Vector3(0.0, 0.55, 0.0)
-			add_child(wmesh)
+			if is_badlands and rock_scene:
+				var rinst := rock_scene.instantiate()
+				rinst.position = pos
+				rinst.rotation.y = fmod(pos.x * 2.1 + pos.z, TAU)
+				add_child(rinst)
+			else:
+				var wmesh := MeshInstance3D.new()
+				var wbox := BoxMesh.new()
+				wbox.size = Vector3(1.8, 1.1, 1.8)
+				wmesh.mesh = wbox
+				wmesh.position = pos + Vector3(0.0, 0.55, 0.0)
+				add_child(wmesh)
 		else:
 			var sz := Vector3(5.0, 2.6, 3.8) if etype == "grandstand" else Vector3(3.8, 2.4, 3.4)
 			var col := CollisionShape3D.new()
@@ -999,13 +996,12 @@ func _spawn_generally_entities(entities: Array) -> void:
 			col.position = pos + Vector3(0.0, 1.5, 0.0)
 			obs_body.add_child(col)
 
-			var bldg := MeshInstance3D.new()
-			var bmesh := BoxMesh.new()
-			bmesh.size = sz
-			bldg.mesh = bmesh
-			bldg.position = pos + Vector3(0.0, sz.y * 0.5, 0.0)
-			bldg.material_override = stand_mat if etype == "grandstand" else house_mat
-			add_child(bldg)
+			var scene_to_use: PackedScene = stand_scene if etype == "grandstand" else (rock_scene if is_badlands else house_scene)
+			if scene_to_use:
+				var binst := scene_to_use.instantiate()
+				binst.position = pos
+				binst.rotation.y = fmod(pos.x + pos.z * 1.7, TAU) if is_badlands else 0.0
+				add_child(binst)
 
 	add_child(obs_body)
 
@@ -1110,12 +1106,7 @@ func _build_tire_stacks(data: Dictionary) -> void:
 	var stacks: Array = data.get("tire_stacks", [])
 	if stacks.is_empty():
 		return
-	var rubber_mat := StandardMaterial3D.new()
-	rubber_mat.albedo_color = Color(0.11, 0.11, 0.13)
-	rubber_mat.roughness = 0.88
-	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(0.88, 0.22, 0.16)
-	stripe_mat.roughness = 0.65
+	var tire_scene := load("res://models/prop-tire-stack.glb") as PackedScene
 
 	for sc in stacks:
 		var pos := _cell_to_world(sc.x, sc.y) + Vector3(0.0, 0.6, 0.0)
@@ -1135,17 +1126,34 @@ func _build_tire_stacks(data: Dictionary) -> void:
 		col.shape = cyl
 		rb.add_child(col)
 
-		for tier in range(3):
-			var tire := MeshInstance3D.new()
-			var tmesh := CylinderMesh.new()
-			tmesh.top_radius = 0.72
-			tmesh.bottom_radius = 0.72
-			tmesh.height = 0.36
-			tire.mesh = tmesh
-			tire.position = Vector3(0.0, -0.4 + tier * 0.4, 0.0)
-			tire.material_override = stripe_mat if tier == 2 else rubber_mat
-			rb.add_child(tire)
+		if tire_scene:
+			var tinst := tire_scene.instantiate()
+			tinst.position = Vector3(0.0, -0.58, 0.0)
+			rb.add_child(tinst)
 		add_child(rb)
+
+func _make_ground_noise_texture() -> ImageTexture:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 1337
+	noise.frequency = 0.14
+	for y in range(128):
+		for x in range(128):
+			var v := 0.92 + noise.get_noise_2d(float(x), float(y)) * 0.14
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	return ImageTexture.create_from_image(img)
+
+func _apply_micro_noise_to_image(img: Image, strength: float) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var noise := FastNoiseLite.new()
+	noise.seed = 4242
+	noise.frequency = 0.22
+	for y in range(h):
+		for x in range(w):
+			var c := img.get_pixel(x, y)
+			var n := noise.get_noise_2d(float(x), float(y)) * strength
+			img.set_pixel(x, y, Color(clampf(c.r + n, 0.0, 1.0), clampf(c.g + n, 0.0, 1.0), clampf(c.b + n, 0.0, 1.0), c.a))
 
 func spawn_pickup(pos: Vector3, type: OffroadPickup.PickupType) -> OffroadPickup:
 	var item = OffroadPickup.new(type)
