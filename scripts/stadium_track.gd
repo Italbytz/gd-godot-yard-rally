@@ -129,7 +129,7 @@ func _build_ground_plane() -> void:
 			gmat.albedo_color = Color(0.28, 0.50, 0.20)
 	else:
 		gmat.albedo_color = Color(0.45, 0.33, 0.19)
-	gmat.roughness = 0.95
+	gmat.roughness = 0.92
 	var ntex := _make_ground_noise_texture()
 	if ntex:
 		gmat.albedo_texture = ntex
@@ -846,6 +846,7 @@ func _build_generally_track(data: Dictionary) -> void:
 	if landmap_img:
 		var noisy_img := landmap_img.duplicate() as Image
 		_apply_micro_noise_to_image(noisy_img, 0.045)
+		_feather_image_edges(noisy_img, 10)
 		var ltex := ImageTexture.create_from_image(noisy_img)
 		var lmesh := MeshInstance3D.new()
 		lmesh.name = "GenerallyLandmap"
@@ -855,6 +856,7 @@ func _build_generally_track(data: Dictionary) -> void:
 		lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = ltex
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.roughness = 0.92
 		lmesh.material_override = mat
 		add_child(lmesh)
@@ -1136,9 +1138,22 @@ func _make_ground_noise_texture() -> ImageTexture:
 	noise.frequency = 0.14
 	for y in range(128):
 		for x in range(128):
-			var v := 0.92 + noise.get_noise_2d(float(x), float(y)) * 0.14
+			var v := clampf(1.0 + noise.get_noise_2d(float(x), float(y)) * 0.09, 0.85, 1.0)
 			img.set_pixel(x, y, Color(v, v, v, 1.0))
 	return ImageTexture.create_from_image(img)
+
+func _feather_image_edges(img: Image, margin_px: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in range(h):
+		var dy := mini(y, h - 1 - y)
+		for x in range(w):
+			var dx := mini(x, w - 1 - x)
+			var edge_d := mini(dx, dy)
+			if edge_d < margin_px:
+				var c := img.get_pixel(x, y)
+				c.a *= float(edge_d) / float(margin_px)
+				img.set_pixel(x, y, c)
 
 func _apply_micro_noise_to_image(img: Image, strength: float) -> void:
 	var w := img.get_width()
