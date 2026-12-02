@@ -102,14 +102,14 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 			return {
 				"id": ArenaType.SERPENTINE,
 				"name": "SERPENTINE CANYON",
-				"desc": "Technische 16:9-Innenkurve fordert sauberes Anbremsen und Nitro-Timing.",
+				"desc": "Technische 16:9-Strecke mit 45°-Diagonalen und abgeschrägten Kurven.",
 				"grid": [
 					"............",
-					".1----2.....",
+					".a----2.....",
 					".|....|.....",
-					".|....4---2.",
-					".|........|.",
-					".4--F-----3.",
+					".|....d-2...",
+					".|......d-2.",
+					".d--F-----c.",
 					"............"
 				],
 				"start_cell": Vector2i(4, 5),
@@ -263,15 +263,15 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 			return {
 				"id": ArenaType.SPRINT_LONG_CIRCUIT,
 				"name": "GRAND PRIX CIRCUIT",
-				"desc": "Weiter 16:9-Asphalt-Grand-Prix mit 8 Kurven und Vollgas-Passagen.",
+				"desc": "Weiter 16:9-Asphalt-Grand-Prix mit 45°-Kurven und Vollgas-Passagen.",
 				"mode": "sprint",
 				"grid": [
 					".............",
-					".1------2....",
-					".|......4--2.",
-					".|....1----3.",
+					".a------2....",
+					".|......d--b.",
+					".|....a----c.",
 					".|....|......",
-					".4--F-3......",
+					".d--F-c......",
 					"............."
 				],
 				"start_cell": Vector2i(4, 5),
@@ -361,15 +361,15 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 			return {
 				"id": ArenaType.BADLANDS_WASTELAND,
 				"name": "WASTELAND ARENA",
-				"desc": "Langer 16:9-Ödland-Parcours mit Feuergefechten auf den Geraden.",
+				"desc": "Langer 16:9-Ödland-Parcours mit 45°-Kurven und Feuergefechten.",
 				"mode": "badlands",
 				"grid": [
 					".............",
-					".1------2....",
-					".|......4--2.",
-					".|....1----3.",
+					".a------2....",
+					".|......d--b.",
+					".|....a----c.",
 					".|....|......",
-					".4--F-3......",
+					".d--F-c......",
 					"............."
 				],
 				"start_cell": Vector2i(4, 5),

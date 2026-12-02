@@ -114,7 +114,7 @@ func _build_ground_plane() -> void:
 	add_child(grass)
 
 func _is_road_char(ch: String) -> bool:
-	return ch in ["-", "|", "F", "R", "r", "+", "G", "1", "2", "3", "4"]
+	return ch in ["-", "|", "F", "R", "r", "+", "G", "1", "2", "3", "4", "a", "b", "c", "d"]
 
 
 func _cell_char(rows: Array, gx: int, gz: int) -> String:
@@ -182,9 +182,42 @@ func _build_procedural_track(rows: Array) -> void:
 			elif ch == "G":
 				_add_shortcut_gate(center)
 
-			for dir in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
-				if not _is_road_char(_cell_char(rows, gx + dir.x, gz + dir.y)):
-					_add_edge_barrier(body, center, dir, tile, half, wall_mat, accent_mat, (gx + gz) % 2 == 0)
+			if ch in ["a", "b", "c", "d"]:
+				_add_diagonal_barrier(body, center, ch, tile, wall_mat, accent_mat, (gx + gz) % 2 == 0)
+			else:
+				for dir in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+					if not _is_road_char(_cell_char(rows, gx + dir.x, gz + dir.y)):
+						_add_edge_barrier(body, center, dir, tile, half, wall_mat, accent_mat, (gx + gz) % 2 == 0)
+
+
+func _add_diagonal_barrier(body: StaticBody3D, center: Vector3, ch: String, tile: float, wall_mat: Material, accent_mat: Material, is_accent: bool) -> void:
+	# a = S+E open (wall on NW), b = S+W open (wall on NE), c = N+W open (wall on SE), d = N+E open (wall on SW)
+	var rot_y := PI * 0.25 if (ch == "a" or ch == "c") else -PI * 0.25
+	var offset := Vector3.ZERO
+	match ch:
+		"a": offset = Vector3(-0.35, 0.0, -0.35)
+		"b": offset = Vector3(0.35, 0.0, -0.35)
+		"c": offset = Vector3(0.35, 0.0, 0.35)
+		"d": offset = Vector3(-0.35, 0.0, 0.35)
+	var diag_len := tile * 1.4142
+	var pos := center + offset + Vector3(0.0, 0.45, 0.0)
+
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(diag_len, 2.5, 0.65)
+	col.shape = shape
+	col.position = Vector3(pos.x, 1.25, pos.z)
+	col.rotation.y = rot_y
+	body.add_child(col)
+
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(diag_len, 0.9, 0.65)
+	mesh.mesh = box
+	mesh.position = pos
+	mesh.rotation.y = rot_y
+	mesh.material_override = accent_mat if is_accent else wall_mat
+	add_child(mesh)
 
 
 func _add_edge_barrier(body: StaticBody3D, center: Vector3, dir: Vector2i, tile: float, half: float, wall_mat: Material, accent_mat: Material, is_accent: bool) -> void:
@@ -383,6 +416,18 @@ func _build_grid_map(rows: Array) -> void:
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_neg90)
 				"4":
 					grid_map.set_cell_item(cell, ITEM_CORNER, ori_180)
+				"a", "b", "c", "d":
+					if ResourceLoader.exists("res://models/track-diag-corner.glb"):
+						var diag_scene := load("res://models/track-diag-corner.glb") as PackedScene
+						if diag_scene:
+							var diag_inst := diag_scene.instantiate()
+							diag_inst.position = _cell_to_world(x, z)
+							match ch:
+								"a": diag_inst.rotation.y = PI * 0.5
+								"b": diag_inst.rotation.y = 0.0
+								"c": diag_inst.rotation.y = -PI * 0.5
+								"d": diag_inst.rotation.y = PI
+							add_child(diag_inst)
 				_:
 					var deco := ITEM_EMPTY
 					if (x == 0 or x == row_str.length() - 1 or z == 0 or z == rows.size() - 1):
