@@ -194,7 +194,7 @@ func _setup_couch_ui() -> void:
 	var arena_box := ui_shell.arena_box
 
 	ui_arena_picker = ArcadeArenaPicker.new()
-	ui_arena_picker.min_enabled = 1
+	ui_arena_picker.min_enabled = 0
 	var arena_items: Array[Dictionary] = []
 	for i in range(TrackDefinition.get_arena_count()):
 		var d: Dictionary = TrackDefinition.get_arena_data(i)
@@ -232,9 +232,7 @@ func _setup_couch_ui() -> void:
 		arena_pool.clear()
 		for s in ids:
 			arena_pool.append(int(s))
-		if arena_pool.is_empty():
-			arena_pool = [0]
-		if not arena_pool.has(selected_arena_idx):
+		if not arena_pool.is_empty() and not arena_pool.has(selected_arena_idx):
 			_load_arena(arena_pool[0])
 		else:
 			_update_menu_summary()
