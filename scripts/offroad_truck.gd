@@ -40,6 +40,7 @@ var z_height: float = 0.0
 var z_velocity: float = 0.0
 
 # Surface State
+var base_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 var current_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 
 # Nitro State
@@ -259,6 +260,9 @@ func _physics_process(delta: float) -> void:
 			OffroadConfig.SurfaceType.WATER:
 				surface_drag = 0.70
 				surface_grip_mult = 0.55
+			OffroadConfig.SurfaceType.ASPHALT:
+				surface_drag = OffroadConfig.ASPHALT_SPEED_MULT
+				surface_grip_mult = OffroadConfig.ASPHALT_GRIP_MULT
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:

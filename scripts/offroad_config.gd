@@ -12,8 +12,12 @@ enum SurfaceType {
 	DIRT,
 	MUD,
 	WATER,
-	RAMP
+	RAMP,
+	ASPHALT
 }
+
+const ASPHALT_SPEED_MULT: float = 1.22
+const ASPHALT_GRIP_MULT: float = 1.15
 
 # --- 3D GridMap Dimensions ---
 const TILE_SIZE: float = 10.0

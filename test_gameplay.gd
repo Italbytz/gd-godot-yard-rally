@@ -40,8 +40,8 @@ func _test_config() -> bool:
 	return true
 
 func _test_track_definitions() -> bool:
-	print("[2/10] TrackDefinition 6 GridMap Arenas...")
-	assert(TrackDefinition.get_arena_count() == 6)
+	print("[2/10] TrackDefinition 9 GridMap Arenas (6 Offroad + 3 Super Sprint)...")
+	assert(TrackDefinition.get_arena_count() == 9)
 	for i in range(TrackDefinition.get_arena_count()):
 		var data := TrackDefinition.get_arena_data(i)
 		assert(data.has("grid") and data["grid"].size() >= 5)
@@ -178,6 +178,14 @@ func _test_main_orchestration() -> bool:
 	assert(game._next_arena_idx() == 1)
 	game.ui_arena_picker.action_pressed.emit("order")
 	assert(game.random_arena_order == true)
+	game.ui_arena_picker.set_filter("Super Sprint")
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 3)
+	game.ui_arena_picker.set_filter("Offroad")
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 6)
+	game.ui_arena_picker.set_filter("ALLE")
+	game._load_arena(TrackDefinition.ArenaType.SPRINT_SPEEDWAY)
+	assert(game.track.default_surface == OffroadConfig.SurfaceType.ASPHALT)
+	assert(game.trucks[0].current_surface == OffroadConfig.SurfaceType.ASPHALT)
 	game._start_series()
 	assert(game.current_phase == MainOffroadGame.GamePhase.WARMUP)
 	game.couch_lb = load("res://addons/arcade_ui/arcade_rankings.gd").new("test_offroad_%d" % Time.get_ticks_usec())

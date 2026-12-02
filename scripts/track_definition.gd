@@ -21,7 +21,10 @@ enum ArenaType {
 	MUD_BOWL,
 	SERPENTINE,
 	TWIN_LOOPS,
-	IRONMAN_FINALE
+	IRONMAN_FINALE,
+	SPRINT_SPEEDWAY,
+	SPRINT_CHICANE_GP,
+	SPRINT_LONG_CIRCUIT
 }
 
 static func get_arena_count() -> int:
@@ -189,6 +192,103 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				"mud_cells": [Vector2(5.5, 1.0), Vector2(5.0, 4.0)],
 				"water_cells": [Vector2(1.0, 4.2)],
 				"pickup_cells": [Vector2(4.5, 5.0), Vector2(7.0, 2.0), Vector2(4.5, 1.0), Vector2(1.0, 2.0)]
+			}
+		ArenaType.SPRINT_SPEEDWAY:
+			return {
+				"id": ArenaType.SPRINT_SPEEDWAY,
+				"name": "SUPER SPRINT SPEEDWAY",
+				"desc": "Reiner High-Speed-Asphalt ohne Matsch und Sprünge – voller Grip!",
+				"mode": "sprint",
+				"grid": [
+					".......",
+					".1---2.",
+					".|...|.",
+					".|...|.",
+					".4-F-3.",
+					"......."
+				],
+				"start_cell": Vector2i(3, 4),
+				"start_yaw": PI * 0.5,
+				"waypoints_grid": [
+					Vector2(4.2, 4.0), Vector2(5.0, 4.0),
+					Vector2(5.0, 3.0), Vector2(5.0, 2.0), Vector2(5.0, 1.0),
+					Vector2(3.5, 1.0), Vector2(2.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.0), Vector2(1.0, 3.0), Vector2(1.0, 4.0),
+					Vector2(2.2, 4.0)
+				],
+				"checkpoints_grid": [
+					{"cell": Vector2(3.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(5.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(3.0, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
+				],
+				"mud_cells": [],
+				"water_cells": [],
+				"pickup_cells": [Vector2(4.5, 4.0), Vector2(5.0, 2.0), Vector2(3.0, 1.0), Vector2(1.0, 2.5)]
+			}
+		ArenaType.SPRINT_CHICANE_GP:
+			return {
+				"id": ArenaType.SPRINT_CHICANE_GP,
+				"name": "ASPHALT CHICANE GP",
+				"desc": "Technischer Super-Sprint-Kurs mit schneller Schikane und engem Scheitelpunkt.",
+				"mode": "sprint",
+				"grid": [
+					"........",
+					".1--2...",
+					".|..4-2.",
+					".|....|.",
+					".4--F-3.",
+					"........"
+				],
+				"start_cell": Vector2i(4, 4),
+				"start_yaw": PI * 0.5,
+				"waypoints_grid": [
+					Vector2(5.2, 4.0), Vector2(6.0, 4.0), Vector2(6.0, 3.0), Vector2(6.0, 2.0),
+					Vector2(5.0, 2.0), Vector2(4.0, 2.0), Vector2(4.0, 1.0),
+					Vector2(2.5, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 2.5),
+					Vector2(1.0, 4.0), Vector2(2.5, 4.0)
+				],
+				"checkpoints_grid": [
+					{"cell": Vector2(4.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(6.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(2.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
+				],
+				"mud_cells": [],
+				"water_cells": [],
+				"pickup_cells": [Vector2(6.0, 2.5), Vector2(4.0, 1.5), Vector2(1.0, 2.0), Vector2(2.5, 4.0)]
+			}
+		ArenaType.SPRINT_LONG_CIRCUIT:
+			return {
+				"id": ArenaType.SPRINT_LONG_CIRCUIT,
+				"name": "GRAND PRIX CIRCUIT",
+				"desc": "Weiter Asphalt-Grand-Prix mit langen Vollgas-Geraden.",
+				"mode": "sprint",
+				"grid": [
+					".........",
+					".1-2.....",
+					".|.|.....",
+					".|.4---2.",
+					".|.....|.",
+					".4--F--3.",
+					"........."
+				],
+				"start_cell": Vector2i(4, 5),
+				"start_yaw": PI * 0.5,
+				"waypoints_grid": [
+					Vector2(5.5, 5.0), Vector2(7.0, 5.0), Vector2(7.0, 4.0), Vector2(7.0, 3.0),
+					Vector2(5.0, 3.0), Vector2(3.0, 3.0), Vector2(3.0, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
+				],
+				"checkpoints_grid": [
+					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(7.0, 4.0), "size": Vector3(9.0, 4.0, 2.0)},
+					{"cell": Vector2(5.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
+				],
+				"mud_cells": [],
+				"water_cells": [],
+				"pickup_cells": [Vector2(6.0, 5.0), Vector2(5.0, 3.0), Vector2(2.0, 1.0), Vector2(1.0, 4.0)]
 			}
 		_:
 			# OVAL_CLASSIC

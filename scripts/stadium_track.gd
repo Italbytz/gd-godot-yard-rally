@@ -17,6 +17,8 @@ const ITEM_STRAIGHT: int = 6
 var arena_type: int = TrackDefinition.ArenaType.OVAL_CLASSIC
 var arena_name: String = "CLASSIC STADIUM OVAL"
 var arena_description: String = ""
+var arena_mode: String = "offroad"
+var default_surface: OffroadConfig.SurfaceType = OffroadConfig.SurfaceType.DIRT
 
 var grid_map: GridMap
 var pickup_container: Node3D
@@ -31,6 +33,11 @@ var grid_height: int = 6
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
 	arena_type = type
+	var data: Dictionary = TrackDefinition.get_arena_data(type)
+	arena_name = data["name"]
+	arena_description = data["desc"]
+	arena_mode = str(data.get("mode", "offroad"))
+	default_surface = OffroadConfig.SurfaceType.ASPHALT if arena_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
 
 func _ready() -> void:
 	_build_from_definition(arena_type)
@@ -39,6 +46,8 @@ func _build_from_definition(type: int) -> void:
 	var data: Dictionary = TrackDefinition.get_arena_data(type)
 	arena_name = data["name"]
 	arena_description = data["desc"]
+	arena_mode = str(data.get("mode", "offroad"))
+	default_surface = OffroadConfig.SurfaceType.ASPHALT if arena_mode == "sprint" else OffroadConfig.SurfaceType.DIRT
 	start_yaw = data["start_yaw"]
 
 	var rows: Array = data["grid"]
@@ -82,7 +91,7 @@ func _build_ground_plane() -> void:
 	grass.mesh = pmesh
 	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, -0.02, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
 	var gmat = StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.35, 0.52, 0.26)
+	gmat.albedo_color = Color(0.24, 0.48, 0.24) if arena_mode == "sprint" else Color(0.35, 0.52, 0.26)
 	gmat.roughness = 0.95
 	grass.material_override = gmat
 	add_child(grass)
@@ -137,6 +146,37 @@ func _build_grid_map(rows: Array) -> void:
 					elif ((x + z) % 4 == 0):
 						deco = ITEM_TENTS
 					grid_map.set_cell_item(cell, deco, ori_0)
+			if arena_mode == "sprint" and ch in ["-", "|", "1", "2", "3", "4"]:
+				_add_asphalt_overlay(x, z, ch)
+
+
+func _add_asphalt_overlay(gx: int, gz: int, ch: String) -> void:
+	var patch := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(OffroadConfig.TILE_SIZE * 0.86, OffroadConfig.TILE_SIZE * 0.86)
+	patch.mesh = plane
+	patch.position = _cell_to_world(gx, gz) + Vector3(0.0, 0.02, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.18, 0.20, 0.24)
+	mat.roughness = 0.72
+	patch.material_override = mat
+	add_child(patch)
+	if ch in ["1", "2", "3", "4"]:
+		var curb := MeshInstance3D.new()
+		var cmesh := BoxMesh.new()
+		cmesh.size = Vector3(OffroadConfig.TILE_SIZE * 0.22, 0.05, OffroadConfig.TILE_SIZE * 0.22)
+		curb.mesh = cmesh
+		var corner_offset := Vector3.ZERO
+		match ch:
+			"1": corner_offset = Vector3(1.0, 0.0, 1.0)
+			"2": corner_offset = Vector3(-1.0, 0.0, 1.0)
+			"3": corner_offset = Vector3(-1.0, 0.0, -1.0)
+			"4": corner_offset = Vector3(1.0, 0.0, -1.0)
+		curb.position = _cell_to_world(gx, gz) + corner_offset * (OffroadConfig.TILE_SIZE * 0.36) + Vector3(0.0, 0.025, 0.0)
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.88, 0.20, 0.20) if (gx + gz) % 2 == 0 else Color(0.94, 0.94, 0.94)
+		curb.material_override = cmat
+		add_child(curb)
 
 func _build_spawn_and_waypoints(data: Dictionary) -> void:
 	spawn_positions.clear()
@@ -243,7 +283,7 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 	)
 	area.body_exited.connect(func(b):
 		if b is OffroadTruck and b.current_surface == surface_type:
-			b.current_surface = OffroadConfig.SurfaceType.DIRT
+			b.current_surface = b.base_surface
 	)
 	add_child(area)
 
