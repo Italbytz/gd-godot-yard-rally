@@ -716,7 +716,7 @@ func _build_checkpoints(data: Dictionary) -> void:
 		add_child(cp)
 		var gsz: Vector3 = cfg["size"]
 		var is_ew := gsz.x >= gsz.z
-		_add_checkpoint_marker(_cell_to_world(cfg["cell"].x, cfg["cell"].y), 0.0 if is_ew else PI * 0.5, minf(9.0, maxf(gsz.x, gsz.z)), cp_idx == 3)
+		_add_checkpoint_marker(_cell_to_world(cfg["cell"].x, cfg["cell"].y), PI * 0.5 if is_ew else 0.0, minf(9.0, maxf(gsz.x, gsz.z)), cp_idx == 3)
 
 func _add_checkpoint_marker(pos: Vector3, yaw: float, span: float, is_finish: bool) -> void:
 	var marker := Node3D.new()

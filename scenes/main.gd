@@ -183,6 +183,9 @@ func _setup_couch_ui() -> void:
 	couch_lb = ArcadeRankings.new("super_offroad")
 
 	ui_shell = ArcadeMenuShell.new("COUCH RALLY")
+	if ui_shell.audio:
+		ui_shell.audio.stop_lobby_music()
+		ui_shell.audio.music_enabled = false
 	ui_shell.auto_lobby_music = false
 	ui_shell.apply_theme_preset(ArcadeTheme.Preset.CRIMSON)
 	ui_canvas.add_child(ui_shell)
@@ -488,6 +491,8 @@ func _start_series() -> void:
 		t.upgrades = {"shocks": 1, "tires": 1, "accel": 1, "top_speed": 1}
 
 	if ui_shell:
+		if ui_shell.audio:
+			ui_shell.audio.stop_lobby_music()
 		ui_shell.visible = false
 	if ui_match_over_overlay:
 		ui_match_over_overlay.visible = false
