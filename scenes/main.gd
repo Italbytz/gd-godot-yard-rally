@@ -171,7 +171,7 @@ func _setup_couch_ui() -> void:
 
 	couch_lb = ArcadeRankings.new("super_offroad")
 
-	ui_shell = ArcadeMenuShell.new("SUPER OFF ROAD 3D")
+	ui_shell = ArcadeMenuShell.new("COUCH RALLY")
 	ui_shell.auto_lobby_music = false
 	ui_shell.apply_theme_preset(ArcadeTheme.Preset.CRIMSON)
 	ui_canvas.add_child(ui_shell)

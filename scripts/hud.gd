@@ -26,7 +26,7 @@ func _ready() -> void:
 	title_label = Label.new()
 	title_label.position = Vector2(16, 12)
 	title_label.size = Vector2(400, 24)
-	title_label.text = "★ SUPER OFF ROAD ★"
+	title_label.text = "★ COUCH RALLY ★"
 	title_label.add_theme_font_size_override("font_size", 18)
 	title_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	top_bar.add_child(title_label)

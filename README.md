@@ -1,9 +1,9 @@
-# Super Off Road (1989) Arcade Remake & Prototype in Godot 4
+# Couch Rally — 4-Player Top-Down Arcade Racing in Godot 4
 
 Die Arcade-Ansichten zeigen einzelne Serienergebnisse und eine ewige Rangliste nach Siegen mit Serienpunkten und Rennen. Beide beginnen neu; alte Daten bleiben erhalten.
 
 > **Educational Game Development Prototype**  
-> **Original Arcade Classic:** *Ivan "Ironman" Stewart's Super Off Road* (Leland Corp, 1989)  
+> **Inspirations:** Classic single-screen top-down arcade racers (*Super Off Road*, *Super Sprint*, *Badlands*, *GeneRally*, *LiteRally*)  
 > **Engine:** Godot Engine 4 (GDScript, Forward Plus / Mobile)  
 > **Target Audience:** Lecture series *Interaktive Grafikanwendungen* (IGA) & Game Architecture.
 
@@ -11,7 +11,7 @@ Die Arcade-Ansichten zeigen einzelne Serienergebnisse und eine ewige Rangliste n
 
 ## 🏁 Über das Projekt
 
-Dieses Repository ist ein spielbarer Architektur- und Didaktik-Prototyp des legendären 1989er Arcade-Klassikers **Super Off Road**. Es demonstriert, wie die spezifischen Stärken des Single-Screen-Rennspiels in einer modernen 2D/2.5D-Engine umgesetzt werden:
+**Couch Rally** ist ein spielbares 4-Spieler-Single-Screen-Top-Down-Rennspiel in Godot 4 (Offroad-Arenen mit Sprüngen/Schlamm, Asphalt-Sprint-Kurse, Badlands-Waffen-Arenen sowie GeneRally-`.trk`-Import). Es demonstriert, wie die spezifischen Stärken des Single-Screen-Rennspiels in einer modernen 3D-Engine umgesetzt werden:
 
 1. **Single-Screen Stadium Dirt Track (Zero Camera Friction):**
    - Das gesamte Stadionrennen findet auf einem einzigen 1280×720 Viewport statt.
