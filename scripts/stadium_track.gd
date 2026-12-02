@@ -614,6 +614,8 @@ func _build_surface_zones(data: Dictionary) -> void:
 		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col, show_vis)
 	for oc in data.get("oil_cells", []):
 		_create_surface_zone(_cell_to_world(oc.x, oc.y), OffroadConfig.SurfaceType.OIL, oil_col, show_vis)
+	for gc in data.get("grass_cells", []):
+		_create_surface_zone(_cell_to_world(gc.x, gc.y), OffroadConfig.SurfaceType.GRASS, Color(0.2, 0.45, 0.2, 0.6), false)
 
 func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.SurfaceType, color: Color, show_visual: bool = true) -> void:
 	var area = Area3D.new()
@@ -868,6 +870,13 @@ func _spawn_generally_entities(entities: Array) -> void:
 			crown.material_override = leaf_mat
 			add_child(crown)
 		elif etype == "bush":
+			var col := CollisionShape3D.new()
+			var sph := SphereShape3D.new()
+			sph.radius = 0.78
+			col.shape = sph
+			col.position = pos + Vector3(0.0, 0.7, 0.0)
+			obs_body.add_child(col)
+
 			var bush := MeshInstance3D.new()
 			var bmesh := SphereMesh.new()
 			bmesh.radius = 0.85
@@ -876,6 +885,20 @@ func _spawn_generally_entities(entities: Array) -> void:
 			bush.position = pos + Vector3(0.0, 0.5, 0.0)
 			bush.material_override = leaf_mat
 			add_child(bush)
+		elif etype == "wall":
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(1.8, 2.5, 1.8)
+			col.shape = box
+			col.position = pos + Vector3(0.0, 1.25, 0.0)
+			obs_body.add_child(col)
+
+			var wmesh := MeshInstance3D.new()
+			var wbox := BoxMesh.new()
+			wbox.size = Vector3(1.8, 1.1, 1.8)
+			wmesh.mesh = wbox
+			wmesh.position = pos + Vector3(0.0, 0.55, 0.0)
+			add_child(wmesh)
 		else:
 			var sz := Vector3(5.0, 2.6, 3.8) if etype == "grandstand" else Vector3(3.8, 2.4, 3.4)
 			var col := CollisionShape3D.new()
@@ -939,17 +962,19 @@ func stamp_tire_mark(world_pos: Vector3, heading: float, intensity: float, surfa
 	var total_h := grid_height * OffroadConfig.TILE_SIZE
 	if total_w <= 0.0 or total_h <= 0.0:
 		return
-	var alpha := clampf(intensity * 0.42, 0.08, 0.55)
+	var alpha := clampf(intensity * 0.12, 0.025, 0.15)
 	var col := Color(0.24, 0.16, 0.09, alpha)
 	match surface:
 		OffroadConfig.SurfaceType.ASPHALT:
 			col = Color(0.05, 0.05, 0.06, alpha)
 		OffroadConfig.SurfaceType.MUD:
-			col = Color(0.18, 0.11, 0.05, minf(0.65, alpha + 0.15))
+			col = Color(0.18, 0.11, 0.05, minf(0.22, alpha + 0.04))
 		OffroadConfig.SurfaceType.OIL:
-			col = Color(0.03, 0.03, 0.04, minf(0.65, alpha + 0.15))
+			col = Color(0.03, 0.03, 0.04, minf(0.22, alpha + 0.04))
 		OffroadConfig.SurfaceType.WASTELAND:
 			col = Color(0.30, 0.16, 0.08, alpha)
+		OffroadConfig.SurfaceType.GRASS:
+			col = Color(0.22, 0.16, 0.08, alpha)
 
 	var img_w := _mark_image.get_width()
 	var img_h := _mark_image.get_height()
@@ -959,14 +984,11 @@ func stamp_tire_mark(world_pos: Vector3, heading: float, intensity: float, surfa
 		var wp: Vector3 = world_pos + right * side + back * 0.95
 		var px := int((wp.x / total_w) * img_w)
 		var pz := int((wp.z / total_h) * img_h)
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
-				var sx := px + dx
-				var sz := pz + dz
-				if sx >= 0 and sx < img_w and sz >= 0 and sz < img_h:
-					var existing := _mark_image.get_pixel(sx, sz)
-					var blended := existing.blend(col)
-					_mark_image.set_pixel(sx, sz, blended)
+		if px >= 0 and px < img_w and pz >= 0 and pz < img_h:
+			var existing := _mark_image.get_pixel(px, pz)
+			var blended := existing.blend(col)
+			blended.a = minf(0.32, blended.a)
+			_mark_image.set_pixel(px, pz, blended)
 	_marks_dirty = true
 
 func _build_tire_stacks(data: Dictionary) -> void:

@@ -294,6 +294,9 @@ func _physics_process(delta: float) -> void:
 				surface_grip_mult = OffroadConfig.OIL_GRIP_MULT
 				if drift_velocity.length() > 4.0:
 					heading_angle += sin(float(Time.get_ticks_msec()) * 0.012 + float(truck_id) * 1.7) * 1.5 * delta
+			OffroadConfig.SurfaceType.GRASS:
+				surface_drag = 0.58
+				surface_grip_mult = 0.68
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:

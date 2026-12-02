@@ -140,9 +140,11 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	var mud_votes: Array[int] = []
 	var water_votes: Array[int] = []
 	var oil_votes: Array[int] = []
+	var grass_votes: Array[int] = []
 	mud_votes.resize(surf_grid_w * surf_grid_h)
 	water_votes.resize(surf_grid_w * surf_grid_h)
 	oil_votes.resize(surf_grid_w * surf_grid_h)
+	grass_votes.resize(surf_grid_w * surf_grid_h)
 
 	var pixel_idx := 0
 	var total_pixels := LANDMAP_SIZE * LANDMAP_SIZE
@@ -179,6 +181,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				water_votes[cell_i] += 1
 			elif stype == OffroadConfig.SurfaceType.OIL:
 				oil_votes[cell_i] += 1
+			elif col_idx in [2, 13]:
+				grass_votes[cell_i] += 1
 			pixel_idx += 1
 
 	# Heightmap (64x64): render water where height < water_level
@@ -227,22 +231,23 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var wpos := _gr_to_arena(ex, ey, world_size)
 			if eid in [1, 2, 3] and tire_stacks.size() < 16:
 				tire_stacks.append(Vector2(wpos.x / OffroadConfig.TILE_SIZE - 0.5, wpos.z / OffroadConfig.TILE_SIZE - 0.5))
-			elif gr_entities.size() < 120:
+			elif gr_entities.size() < 600:
 				var etype := ""
 				if eid in [19, 20]:
 					etype = "tree"
 				elif eid in [6, 7]:
 					etype = "bush"
+				elif eid in [5, 8, 9, 10, 11, 13]:
+					etype = "wall"
 				elif eid == 14:
 					etype = "grandstand"
 				elif eid in [22, 23, 25, 26, 27, 28, 29, 30, 32, 34, 36]:
 					etype = "house"
 				if not etype.is_empty():
 					gr_entities.append({"type": etype, "pos": wpos})
-					if etype != "bush":
-						var ecx := clampi(int((wpos.x / ARENA_WIDTH_M) * 64.0), 0, 63)
-						var ecy := clampi(int((wpos.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
-						cost_grid[ecy * 64 + ecx] = 5000
+					var ecx := clampi(int((wpos.x / ARENA_WIDTH_M) * 64.0), 0, 63)
+					var ecy := clampi(int((wpos.z / ARENA_HEIGHT_M) * 64.0), 0, 63)
+					cost_grid[ecy * 64 + ecx] = 5000
 
 	# Pitstops
 	if pos + 1 <= bytes.size():
@@ -319,6 +324,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	var mud_cells: Array = []
 	var water_cells: Array = []
 	var oil_cells: Array = []
+	var grass_cells: Array = []
 	for gz in range(surf_grid_h):
 		for gx in range(surf_grid_w):
 			var idx := gz * surf_grid_w + gx
@@ -328,6 +334,8 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				oil_cells.append(Vector2(gx, gz))
 			elif mud_votes[idx] > 450:
 				mud_cells.append(Vector2(gx, gz))
+			elif grass_votes[idx] > 1800:
+				grass_cells.append(Vector2(gx, gz))
 
 	return {
 		"id": -1,
@@ -351,6 +359,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"mud_cells": mud_cells,
 		"water_cells": water_cells,
 		"oil_cells": oil_cells,
+		"grass_cells": grass_cells,
 		"tire_stacks": tire_stacks,
 		"gr_entities": gr_entities,
 		"deep_water_points": deep_water_points,

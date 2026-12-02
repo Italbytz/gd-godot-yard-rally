@@ -15,7 +15,8 @@ enum SurfaceType {
 	RAMP,
 	ASPHALT,
 	WASTELAND,
-	OIL
+	OIL,
+	GRASS
 }
 
 const ASPHALT_SPEED_MULT: float = 1.22
