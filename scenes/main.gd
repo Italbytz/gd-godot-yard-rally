@@ -163,6 +163,7 @@ func _load_arena(arena_idx: int) -> void:
 		t.ai_waypoints = track.ai_waypoints
 		t.pickup_container = track.pickup_container
 		t.track_ref = track
+		t.apply_arena_mode(track.arena_mode)
 		if i < track.spawn_positions.size():
 			t.global_position = track.spawn_positions[i]
 		t.heading_angle = track.start_yaw

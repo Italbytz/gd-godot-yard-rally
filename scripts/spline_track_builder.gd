@@ -185,3 +185,74 @@ static func _dist_sq_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
 	var proj := a + ab * t
 	return p.distance_squared_to(proj)
+
+static func build_grid_landmap(data: Dictionary) -> Image:
+	var rows: Array = data.get("grid", [])
+	var gh := rows.size()
+	var gw := (rows[0] as String).length() if gh > 0 else 12
+	var mode: String = str(data.get("mode", "offroad"))
+	var bg_col := Color(0.45, 0.33, 0.19)
+	var road_col := Color(0.56, 0.36, 0.21)
+	if mode == "sprint":
+		bg_col = Color(0.24, 0.48, 0.24)
+		road_col = Color(0.24, 0.25, 0.28)
+	elif mode == "badlands":
+		bg_col = Color(0.46, 0.26, 0.16)
+		road_col = Color(0.22, 0.19, 0.18)
+
+	var img := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(bg_col)
+	if gh == 0 or gw == 0:
+		return img
+
+	var road_chars := ["-", "|", "F", "R", "r", "+", "G", "1", "2", "3", "4", "a", "b", "c", "d"]
+	for py in range(TEX_SIZE):
+		var gy_f := (float(py) + 0.5) / float(TEX_SIZE) * float(gh)
+		var gy := clampi(int(gy_f), 0, gh - 1)
+		var fy := gy_f - float(gy)
+		var row_str: String = rows[gy]
+		for px in range(TEX_SIZE):
+			var gx_f := (float(px) + 0.5) / float(TEX_SIZE) * float(gw)
+			var gx := clampi(int(gx_f), 0, gw - 1)
+			var fx := gx_f - float(gx)
+			var ch: String = row_str[gx]
+			if not (ch in road_chars):
+				continue
+			var on_road := true
+			if ch == "a":
+				on_road = (fx + fy >= 0.95)
+			elif ch == "b":
+				on_road = ((1.0 - fx) + fy >= 0.95)
+			elif ch == "c":
+				on_road = (fx + fy <= 1.05)
+			elif ch == "d":
+				on_road = ((1.0 - fx) + fy <= 1.05)
+			if on_road:
+				img.set_pixel(px, py, road_col)
+
+	var mud_col := Color(0.08, 0.08, 0.10) if mode == "badlands" else Color(0.28, 0.18, 0.10)
+	var water_col := Color(0.25, 0.88, 0.22) if mode == "badlands" else Color(0.18, 0.55, 0.85)
+	var oil_col := Color(0.04, 0.03, 0.06)
+	_paint_grid_puddles(img, data.get("mud_cells", []), gw, gh, mud_col, 0.42)
+	_paint_grid_puddles(img, data.get("water_cells", []), gw, gh, water_col, 0.42)
+	_paint_grid_puddles(img, data.get("oil_cells", []), gw, gh, oil_col, 0.36)
+	return img
+
+static func _paint_grid_puddles(img: Image, cells: Array, gw: int, gh: int, col: Color, cell_r: float) -> void:
+	for c in cells:
+		var cx := (float(c.x) + 0.5) / float(gw) * float(TEX_SIZE)
+		var cy := (float(c.y) + 0.5) / float(gh) * float(TEX_SIZE)
+		var rx := (cell_r / float(gw)) * float(TEX_SIZE)
+		var ry := (cell_r / float(gh)) * float(TEX_SIZE)
+		var x0 := maxi(0, int(cx - rx - 3.0))
+		var x1 := mini(TEX_SIZE - 1, int(cx + rx + 3.0))
+		var y0 := maxi(0, int(cy - ry - 3.0))
+		var y1 := mini(TEX_SIZE - 1, int(cy + ry + 3.0))
+		for py in range(y0, y1 + 1):
+			for px in range(x0, x1 + 1):
+				var dx := (float(px) - cx) / maxf(1.0, rx)
+				var dy := (float(py) - cy) / maxf(1.0, ry)
+				var d := sqrt(dx * dx + dy * dy)
+				if d <= 1.0:
+					var t := clampf((1.0 - d) * 4.5, 0.0, 1.0)
+					img.set_pixel(px, py, img.get_pixel(px, py).lerp(col, t))

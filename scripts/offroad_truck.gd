@@ -96,6 +96,7 @@ var _stuck_recoveries: int = 0
 var other_trucks: Array = []
 var pickup_container: Node3D
 var track_ref: Node = null
+var vehicle_mode: String = "offroad"
 
 func _init(id: int = 0, ai: bool = false) -> void:
 	truck_id = id
@@ -320,11 +321,32 @@ func _physics_process(delta: float) -> void:
 				surface_drag = minf(0.92, 0.58 + tire_offroad_bonus)
 				surface_grip_mult = 0.68
 
+	# Mode-specific handling multipliers (offroad / rally / sprint / badlands)
+	var m_speed := 1.0
+	var m_accel := 1.0
+	var m_steer := 1.0
+	var m_grip := 1.0
+	match vehicle_mode:
+		"rally":
+			m_speed = 1.04
+			m_accel = 1.08
+			m_steer = 1.12
+			m_grip = 0.88
+		"sprint":
+			m_speed = 1.08
+			m_accel = 1.12
+			m_steer = 1.18
+			m_grip = 1.15
+		"badlands":
+			m_accel = 1.05
+			m_steer = 1.05
+			m_grip = 0.94
+
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:
 		var turn_factor := clampf(absf(current_speed) / 8.0, 0.35, 1.0)
 		var dir_sign := 1.0 if current_speed >= 0.0 else -1.0
-		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * turn_factor * dir_sign * delta
+		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * m_steer * turn_factor * dir_sign * delta
 		# LiteRally-inspiriertes Straighten-Assist: fängt den Truck nach einem Drift sanft ab
 		if absf(steer) < 0.05 and z_height <= 0.05 and current_surface != OffroadConfig.SurfaceType.OIL and current_speed > 2.5 and drift_velocity.length() > 3.0:
 			var vel_angle := atan2(drift_velocity.x, drift_velocity.y)
@@ -332,8 +354,8 @@ func _physics_process(delta: float) -> void:
 
 	var forward_2d := Vector2(sin(heading_angle), cos(heading_angle))
 
-	var max_spd := get_effective_max_speed() * surface_drag
-	var accel := get_effective_accel()
+	var max_spd := get_effective_max_speed() * surface_drag * m_speed
+	var accel := get_effective_accel() * m_accel
 	if nitro_active:
 		max_spd = maxf(max_spd + 6.5, OffroadConfig.NITRO_BOOST_SPEED)
 		accel += OffroadConfig.NITRO_ACCEL_BOOST
@@ -361,7 +383,7 @@ func _physics_process(delta: float) -> void:
 			current_speed = minf(max_spd * 1.15, current_speed - slope * 10.0 * delta)
 
 	var target_vel := forward_2d * current_speed
-	var grip := get_effective_grip() * surface_grip_mult
+	var grip := get_effective_grip() * surface_grip_mult * m_grip
 	if z_height > 0.05:
 		grip = 0.15
 	drift_velocity = drift_velocity.lerp(target_vel, clampf(grip * 10.0 * delta, 0.0, 1.0))
@@ -585,6 +607,19 @@ func _update_bolts(delta: float) -> void:
 		if hit:
 			node.queue_free()
 			_active_bolts.remove_at(i)
+
+func apply_arena_mode(mode: String) -> void:
+	vehicle_mode = mode
+	if model_root:
+		match mode:
+			"rally":
+				model_root.scale = Vector3(1.48, 1.22, 1.65)
+			"sprint":
+				model_root.scale = Vector3(1.65, 1.02, 1.78)
+			"badlands":
+				model_root.scale = Vector3(1.72, 1.38, 1.55)
+			_:
+				model_root.scale = Vector3(1.6, 1.6, 1.6)
 
 func launch_ramp() -> void:
 	if z_height <= 0.1 and z_velocity <= 0.0:

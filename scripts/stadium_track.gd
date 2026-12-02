@@ -80,10 +80,8 @@ func _build_from_definition(type: int) -> void:
 	_build_tire_mark_overlay()
 	if is_landmap_track:
 		_build_generally_track(data)
-	elif arena_mode == "sprint":
-		_build_grid_map(rows)
-		_build_grid_scenery(rows)
 	else:
+		_render_landmap_image(SplineTrackBuilder.build_grid_landmap(data))
 		_build_procedural_track(rows)
 		_build_grid_scenery(rows)
 	_build_spawn_and_waypoints(data)
@@ -159,12 +157,10 @@ func _cell_char(rows: Array, gx: int, gz: int) -> String:
 
 func _build_procedural_track(rows: Array) -> void:
 	var is_badlands := (arena_mode == "badlands")
-	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.22, 0.19, 0.18) if is_badlands else Color(0.56, 0.36, 0.21)
-	road_mat.roughness = 0.85 if is_badlands else 0.96
+	var is_sprint := (arena_mode == "sprint")
 
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.24, 0.20, 0.22) if is_badlands else Color(0.36, 0.22, 0.12)
+	wall_mat.albedo_color = Color(0.24, 0.20, 0.22) if is_badlands else (Color(0.92, 0.92, 0.92) if is_sprint else Color(0.36, 0.22, 0.12))
 	wall_mat.roughness = 0.65 if is_badlands else 0.90
 
 	var accent_mat := StandardMaterial3D.new()
@@ -191,16 +187,7 @@ func _build_procedural_track(rows: Array) -> void:
 			var ch: String = row_str[gx]
 			var center := _cell_to_world(gx, gz)
 			if not _is_road_char(ch):
-				_add_procedural_prop(center, gx, gz, is_badlands)
 				continue
-
-			var road := MeshInstance3D.new()
-			var pmesh := PlaneMesh.new()
-			pmesh.size = Vector2(tile, tile)
-			road.mesh = pmesh
-			road.position = center + Vector3(0.0, 0.01, 0.0)
-			road.material_override = road_mat
-			add_child(road)
 
 			if ch == "F":
 				_add_procedural_finish(center, is_badlands)
@@ -626,7 +613,7 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
-	var show_vis := not is_landmap_track
+	var show_vis := false
 	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
 	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
 	var oil_col := Color(0.04, 0.03, 0.06, 0.92)
@@ -854,31 +841,36 @@ func _spawn_random_pickup() -> void:
 	var ptype = OffroadPickup.PickupType.CASH if randf() < 0.65 else OffroadPickup.PickupType.NITRO
 	spawn_pickup(pos, ptype)
 
+func _render_landmap_image(landmap_img: Image) -> void:
+	if not landmap_img:
+		return
+	var total_w := grid_width * OffroadConfig.TILE_SIZE
+	var total_h := grid_height * OffroadConfig.TILE_SIZE
+	var noisy_img := landmap_img.duplicate() as Image
+	noisy_img.resize(noisy_img.get_width() * 2, noisy_img.get_height() * 2, Image.INTERPOLATE_LANCZOS)
+	_apply_micro_noise_to_image(noisy_img, 0.045)
+	_feather_image_edges(noisy_img, 18)
+	var ltex := ImageTexture.create_from_image(noisy_img)
+	var lmesh := MeshInstance3D.new()
+	lmesh.name = "GenerallyLandmap"
+	if _heightmap_m.size() == 4096:
+		lmesh.mesh = _build_heightmap_mesh(total_w, total_h, 0.015)
+	else:
+		var pmesh := PlaneMesh.new()
+		pmesh.size = Vector2(total_w, total_h)
+		lmesh.mesh = pmesh
+		lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ltex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.92
+	lmesh.material_override = mat
+	add_child(lmesh)
+
 func _build_generally_track(data: Dictionary) -> void:
 	var total_w := grid_width * OffroadConfig.TILE_SIZE
 	var total_h := grid_height * OffroadConfig.TILE_SIZE
-	var landmap_img: Image = data.get("landmap_image")
-	if landmap_img:
-		var noisy_img := landmap_img.duplicate() as Image
-		noisy_img.resize(noisy_img.get_width() * 2, noisy_img.get_height() * 2, Image.INTERPOLATE_LANCZOS)
-		_apply_micro_noise_to_image(noisy_img, 0.045)
-		_feather_image_edges(noisy_img, 18)
-		var ltex := ImageTexture.create_from_image(noisy_img)
-		var lmesh := MeshInstance3D.new()
-		lmesh.name = "GenerallyLandmap"
-		if _heightmap_m.size() == 4096:
-			lmesh.mesh = _build_heightmap_mesh(total_w, total_h, 0.015)
-		else:
-			var pmesh := PlaneMesh.new()
-			pmesh.size = Vector2(total_w, total_h)
-			lmesh.mesh = pmesh
-			lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = ltex
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.92
-		lmesh.material_override = mat
-		add_child(lmesh)
+	_render_landmap_image(data.get("landmap_image"))
 
 	# Invisible screen-edge perimeter colliders (no visible artificial frame)
 	var body := StaticBody3D.new()
@@ -936,6 +928,12 @@ func _add_generally_start_banner(pos: Vector3, yaw: float) -> void:
 	banner.add_child(top_bar)
 	add_child(banner)
 
+func _make_flat_mat(col: Color, rough: float = 0.85) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	return m
+
 func _spawn_generally_entities(entities: Array) -> void:
 	if entities.is_empty():
 		return
@@ -944,47 +942,133 @@ func _spawn_generally_entities(entities: Array) -> void:
 	obs_body.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
 	obs_body.collision_mask = 0
 
-	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_color = Color(0.14, 0.44, 0.16)
-	var tree_scene := load("res://models/prop-pine-tree.glb") as PackedScene
-	var stand_scene := load("res://models/prop-grandstand.glb") as PackedScene
-	var house_scene := load("res://models/prop-house.glb") as PackedScene
-	var rock_scene := load("res://models/prop-rock-cluster.glb") as PackedScene
 	var is_badlands := (arena_mode == "badlands")
+	var is_sprint := (arena_mode == "sprint")
+	var is_rally := (arena_mode == "rally")
+
+	# Shared materials per Grundcharakter
+	var trunk_mat := _make_flat_mat(Color(0.36, 0.24, 0.14), 0.92)
+	var foliage_a := _make_flat_mat(
+		Color(0.46, 0.48, 0.22) if is_badlands else (Color(0.14, 0.42, 0.18) if is_sprint else (Color(0.13, 0.36, 0.17) if is_rally else Color(0.22, 0.44, 0.18))),
+		0.88
+	)
+	var foliage_b := _make_flat_mat(
+		Color(0.55, 0.42, 0.24) if is_badlands else (Color(0.18, 0.50, 0.22) if is_sprint else (Color(0.17, 0.44, 0.20) if is_rally else Color(0.28, 0.52, 0.22))),
+		0.88
+	)
+	var wall_mat := _make_flat_mat(
+		Color(0.54, 0.32, 0.20) if is_badlands else (Color(0.85, 0.20, 0.18) if is_sprint else (Color(0.48, 0.36, 0.24) if is_rally else Color(0.68, 0.66, 0.62))),
+		0.82
+	)
+	var wall_accent := _make_flat_mat(Color(0.92, 0.92, 0.92) if is_sprint else Color(0.34, 0.24, 0.16), 0.80)
+	var bldg_body_mat := _make_flat_mat(
+		Color(0.44, 0.32, 0.26) if is_badlands else (Color(0.84, 0.86, 0.88) if is_sprint else (Color(0.88, 0.84, 0.76) if is_rally else Color(0.78, 0.76, 0.72))),
+		0.78
+	)
+	var bldg_roof_mat := _make_flat_mat(
+		Color(0.30, 0.20, 0.16) if is_badlands else (Color(0.16, 0.34, 0.72) if is_sprint else (Color(0.68, 0.22, 0.18) if is_rally else Color(0.80, 0.26, 0.18))),
+		0.75
+	)
+
+	# Shared primitive meshes
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.30
+	trunk_mesh.height = 1.4
+	var cone_low := CylinderMesh.new()
+	cone_low.top_radius = 0.15
+	cone_low.bottom_radius = 1.45
+	cone_low.height = 2.2
+	cone_low.radial_segments = 7
+	var cone_high := CylinderMesh.new()
+	cone_high.top_radius = 0.0
+	cone_high.bottom_radius = 1.05
+	cone_high.height = 1.8
+	cone_high.radial_segments = 7
+	var crown_sphere := SphereMesh.new()
+	crown_sphere.radius = 1.25
+	crown_sphere.height = 2.2
+	crown_sphere.radial_segments = 8
+	crown_sphere.rings = 5
+	var bush_sphere := SphereMesh.new()
+	bush_sphere.radius = 1.15
+	bush_sphere.height = 1.4
+	bush_sphere.radial_segments = 7
+	bush_sphere.rings = 4
+	var hedge_box := BoxMesh.new()
+	hedge_box.size = Vector3(2.2, 1.1, 1.4)
 
 	for ent in entities:
 		var etype: String = str(ent.get("type", "tree"))
 		var pos_raw: Vector3 = ent["pos"]
 		var pos := Vector3(pos_raw.x, get_ground_height(pos_raw), pos_raw.z)
+		var yaw := fmod(pos.x * 1.3 + pos.z * 0.7, TAU)
+		var sc := 0.85 + fmod(absf(pos.x * 0.19 + pos.z * 0.31), 0.35)
+
 		if etype == "tree":
 			var col := CollisionShape3D.new()
 			var cyl := CylinderShape3D.new()
-			cyl.radius = 1.25
+			cyl.radius = 1.15
 			cyl.height = 3.5
 			col.shape = cyl
 			col.position = pos + Vector3(0.0, 1.75, 0.0)
 			obs_body.add_child(col)
 
-			if tree_scene:
-				var inst := tree_scene.instantiate()
-				inst.position = pos
-				inst.rotation.y = fmod(pos.x * 1.3 + pos.z * 0.7, TAU)
-				add_child(inst)
+			var root_n := Node3D.new()
+			root_n.position = pos
+			root_n.rotation.y = yaw
+			root_n.scale = Vector3(sc, sc, sc)
+			if is_badlands:
+				var stem := MeshInstance3D.new()
+				var sm := CylinderMesh.new()
+				sm.top_radius = 0.28
+				sm.bottom_radius = 0.34
+				sm.height = 2.8
+				stem.mesh = sm
+				stem.position = Vector3(0.0, 1.4, 0.0)
+				stem.material_override = foliage_a
+				root_n.add_child(stem)
+			elif is_sprint:
+				var tr := MeshInstance3D.new()
+				tr.mesh = trunk_mesh
+				tr.position = Vector3(0.0, 0.7, 0.0)
+				tr.material_override = trunk_mat
+				root_n.add_child(tr)
+				var cr := MeshInstance3D.new()
+				cr.mesh = crown_sphere
+				cr.position = Vector3(0.0, 2.2, 0.0)
+				cr.material_override = foliage_a
+				root_n.add_child(cr)
+			else:
+				var tr := MeshInstance3D.new()
+				tr.mesh = trunk_mesh
+				tr.position = Vector3(0.0, 0.7, 0.0)
+				tr.material_override = trunk_mat
+				root_n.add_child(tr)
+				var c1 := MeshInstance3D.new()
+				c1.mesh = cone_low
+				c1.position = Vector3(0.0, 2.0, 0.0)
+				c1.material_override = foliage_a
+				root_n.add_child(c1)
+				var c2 := MeshInstance3D.new()
+				c2.mesh = cone_high
+				c2.position = Vector3(0.0, 3.2, 0.0)
+				c2.material_override = foliage_b
+				root_n.add_child(c2)
+			add_child(root_n)
 		elif etype == "bush":
 			var col := CollisionShape3D.new()
 			var sph := SphereShape3D.new()
-			sph.radius = 1.2
+			sph.radius = 1.1
 			col.shape = sph
-			col.position = pos + Vector3(0.0, 0.9, 0.0)
+			col.position = pos + Vector3(0.0, 0.8, 0.0)
 			obs_body.add_child(col)
 
 			var bush := MeshInstance3D.new()
-			var bmesh := SphereMesh.new()
-			bmesh.radius = 1.35
-			bmesh.height = 1.9
-			bush.mesh = bmesh
-			bush.position = pos + Vector3(0.0, 0.8, 0.0)
-			bush.material_override = leaf_mat
+			bush.mesh = hedge_box if is_sprint else bush_sphere
+			bush.position = pos + Vector3(0.0, 0.55, 0.0)
+			bush.rotation.y = yaw
+			bush.material_override = foliage_b
 			add_child(bush)
 		elif etype == "wall":
 			var col := CollisionShape3D.new()
@@ -994,20 +1078,17 @@ func _spawn_generally_entities(entities: Array) -> void:
 			col.position = pos + Vector3(0.0, 1.25, 0.0)
 			obs_body.add_child(col)
 
-			if is_badlands and rock_scene:
-				var rinst := rock_scene.instantiate()
-				rinst.position = pos
-				rinst.rotation.y = fmod(pos.x * 2.1 + pos.z, TAU)
-				add_child(rinst)
-			else:
-				var wmesh := MeshInstance3D.new()
-				var wbox := BoxMesh.new()
-				wbox.size = Vector3(1.8, 1.1, 1.8)
-				wmesh.mesh = wbox
-				wmesh.position = pos + Vector3(0.0, 0.55, 0.0)
-				add_child(wmesh)
+			var wmesh := MeshInstance3D.new()
+			var wbox := BoxMesh.new()
+			wbox.size = Vector3(1.8, 1.35 if is_badlands else 0.95, 1.8)
+			wmesh.mesh = wbox
+			wmesh.position = pos + Vector3(0.0, wbox.size.y * 0.5, 0.0)
+			wmesh.rotation.y = yaw if is_badlands else 0.0
+			wmesh.material_override = wall_mat if int(pos.x + pos.z) % 2 == 0 or not is_sprint else wall_accent
+			add_child(wmesh)
 		else:
-			var sz := Vector3(5.0, 2.6, 3.8) if etype == "grandstand" else Vector3(3.8, 2.4, 3.4)
+			var is_stand := (etype == "grandstand")
+			var sz := Vector3(5.0, 2.6, 3.6) if is_stand else Vector3(3.6, 2.1, 3.2)
 			var col := CollisionShape3D.new()
 			var box := BoxShape3D.new()
 			box.size = Vector3(sz.x, 3.0, sz.z)
@@ -1015,12 +1096,25 @@ func _spawn_generally_entities(entities: Array) -> void:
 			col.position = pos + Vector3(0.0, 1.5, 0.0)
 			obs_body.add_child(col)
 
-			var scene_to_use: PackedScene = stand_scene if etype == "grandstand" else (rock_scene if is_badlands else house_scene)
-			if scene_to_use:
-				var binst := scene_to_use.instantiate()
-				binst.position = pos
-				binst.rotation.y = fmod(pos.x + pos.z * 1.7, TAU) if is_badlands else 0.0
-				add_child(binst)
+			var bnode := Node3D.new()
+			bnode.position = pos
+			bnode.rotation.y = yaw if is_badlands else 0.0
+			var base_m := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(sz.x, sz.y * 0.72, sz.z)
+			base_m.mesh = bm
+			base_m.position = Vector3(0.0, bm.size.y * 0.5, 0.0)
+			base_m.material_override = bldg_body_mat
+			bnode.add_child(base_m)
+
+			var roof_m := MeshInstance3D.new()
+			var rm := BoxMesh.new()
+			rm.size = Vector3(sz.x + 0.35, 0.42, sz.z + 0.35)
+			roof_m.mesh = rm
+			roof_m.position = Vector3(0.0, bm.size.y + 0.21, 0.0)
+			roof_m.material_override = bldg_roof_mat
+			bnode.add_child(roof_m)
+			add_child(bnode)
 
 	add_child(obs_body)
 
