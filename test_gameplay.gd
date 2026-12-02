@@ -96,14 +96,25 @@ func _test_ramp_jump() -> bool:
 	return true
 
 func _test_surfaces() -> bool:
-	print("[6/10] Surfaces (Mud & Water)...")
+	print("[6/10] Surfaces (Mud, Water, Oil) & Tire Marks...")
 	var t := OffroadTruck.new(0, false)
 	root.add_child(t)
 	t.current_surface = OffroadConfig.SurfaceType.MUD
 	assert(t.current_surface == OffroadConfig.SurfaceType.MUD)
 	t.current_surface = OffroadConfig.SurfaceType.WATER
 	assert(t.current_surface == OffroadConfig.SurfaceType.WATER)
+	t.current_surface = OffroadConfig.SurfaceType.OIL
+	assert(t.current_surface == OffroadConfig.SurfaceType.OIL)
 	t.free()
+
+	var tr := StadiumTrack.new(TrackDefinition.ArenaType.SERPENTINE)
+	root.add_child(tr)
+	tr._ready()
+	assert(tr.get_node_or_null("TireMarkOverlay") != null)
+	assert(tr.get_node_or_null("TireStack") != null)
+	tr.stamp_tire_mark(Vector3(45.0, 0.0, 55.0), 1.5, 0.8, OffroadConfig.SurfaceType.DIRT)
+	assert(tr._marks_dirty)
+	tr.free()
 	print("  -> OK.")
 	return true
 

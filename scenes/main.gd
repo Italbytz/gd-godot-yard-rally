@@ -123,6 +123,10 @@ func _spawn_trucks() -> void:
 		truck.race_finished.connect(_on_truck_race_finished)
 		truck.bump_occurred.connect(_on_truck_bump)
 		truck.pickup_collected_sfx.connect(func(_t): if sound_manager: sound_manager.play_tone(880.0, 0.10))
+		truck.tire_mark_requested.connect(func(pos: Vector3, heading: float, intensity: float, surface: int):
+			if track and is_instance_valid(track):
+				track.stamp_tire_mark(pos, heading, intensity, surface)
+		)
 		add_child(truck)
 		trucks.append(truck)
 	for t in trucks:
@@ -530,13 +534,12 @@ func _process(delta: float) -> void:
 	if sound_manager:
 		var racing := (current_phase == GamePhase.RACING)
 		var max_ratio := 0.0
-		var skidding := false
+		var max_skid := 0.0
 		for t in trucks:
 			if t.control_type != OffroadTruck.ControlType.OFF:
 				max_ratio = maxf(max_ratio, absf(t.current_speed) / OffroadConfig.BASE_MAX_SPEED)
-				if t.drift_velocity.length() > 10.0 and absf(t.steer_input_visual) > 0.4:
-					skidding = true
-		sound_manager.update_engine_and_skid(max_ratio, skidding, racing)
+				max_skid = maxf(max_skid, t.lateral_slip_ratio)
+		sound_manager.update_engine_and_skid(max_ratio, max_skid, racing)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if (current_phase == GamePhase.RACING or current_phase == GamePhase.WARMUP) and event.is_action_pressed("ui_cancel"):

@@ -128,6 +128,8 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				],
 				"mud_cells": [Vector2(8.0, 5.0)],
 				"water_cells": [Vector2(3.0, 1.0)],
+				"oil_cells": [Vector2(6.5, 3.0)],
+				"tire_stacks": [Vector2(1.3, 1.3), Vector2(5.75, 3.25), Vector2(9.75, 4.75)],
 				"pickup_cells": [Vector2(7.5, 5.0), Vector2(10.0, 4.0), Vector2(3.5, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.TWIN_LOOPS:
@@ -257,6 +259,8 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				],
 				"mud_cells": [],
 				"water_cells": [],
+				"oil_cells": [Vector2(8.0, 3.0)],
+				"tire_stacks": [Vector2(4.75, 1.25), Vector2(10.75, 1.25), Vector2(1.25, 4.75)],
 				"pickup_cells": [Vector2(5.0, 4.0), Vector2(11.0, 2.5), Vector2(3.0, 3.0), Vector2(1.0, 4.0)]
 			}
 		ArenaType.SPRINT_LONG_CIRCUIT:
@@ -290,6 +294,8 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				],
 				"mud_cells": [],
 				"water_cells": [],
+				"oil_cells": [Vector2(5.5, 1.0), Vector2(9.5, 3.0)],
+				"tire_stacks": [Vector2(1.3, 1.3), Vector2(7.7, 1.3), Vector2(10.7, 2.7)],
 				"pickup_cells": [Vector2(6.0, 4.0), Vector2(9.5, 3.0), Vector2(5.0, 1.0), Vector2(1.0, 3.0)]
 			}
 		ArenaType.BADLANDS_CANYON:
@@ -388,6 +394,8 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				],
 				"mud_cells": [Vector2(9.0, 3.0)],
 				"water_cells": [Vector2(1.0, 3.5)],
+				"oil_cells": [Vector2(5.0, 1.0)],
+				"tire_stacks": [Vector2(1.3, 1.3), Vector2(5.75, 3.25), Vector2(10.7, 2.7)],
 				"pickup_cells": [Vector2(6.0, 4.0), Vector2(9.5, 3.0), Vector2(5.0, 1.0), Vector2(1.0, 4.0)]
 			}
 		_:

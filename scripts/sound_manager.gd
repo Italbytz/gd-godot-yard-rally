@@ -11,6 +11,7 @@ var _music_tracks: Dictionary = {}
 var _current_music_key: String = ""
 var _music_vol: float = 0.8
 var _music_muted: bool = false
+var _smoothed_skid: float = 0.0
 
 func _ready() -> void:
 	_is_headless = (DisplayServer.get_name() == "headless") or (AudioServer.get_driver_name() == "Dummy")
@@ -88,7 +89,7 @@ func _make_loop_player(path: String, vol_db: float) -> AudioStreamPlayer:
 	add_child(p)
 	return p
 
-func update_engine_and_skid(avg_speed_ratio: float, any_skidding: bool, race_active: bool) -> void:
+func update_engine_and_skid(avg_speed_ratio: float, skid_intensity: Variant, race_active: bool) -> void:
 	if _is_headless:
 		return
 	if _engine_player and _engine_player.stream:
@@ -99,10 +100,19 @@ func update_engine_and_skid(avg_speed_ratio: float, any_skidding: bool, race_act
 		elif _engine_player.playing:
 			_engine_player.stop()
 
+	var target_skid := 0.0
+	if typeof(skid_intensity) == TYPE_BOOL:
+		target_skid = 1.0 if skid_intensity else 0.0
+	else:
+		target_skid = clampf(float(skid_intensity), 0.0, 1.0)
+	_smoothed_skid = lerpf(_smoothed_skid, target_skid, 0.18)
+
 	if _skid_player and _skid_player.stream:
-		if race_active and any_skidding:
+		if race_active and _smoothed_skid > 0.12:
 			if not _skid_player.playing:
 				_skid_player.play()
+			_skid_player.volume_db = lerpf(-32.0, -12.0, _smoothed_skid)
+			_skid_player.pitch_scale = lerpf(0.88, 1.18, _smoothed_skid)
 		elif _skid_player.playing:
 			_skid_player.stop()
 

@@ -33,6 +33,11 @@ var grid_height: int = 6
 var _road_bounds: Rect2 = Rect2(1.0, 1.0, 5.0, 4.0)
 var _shortcut_gates: Array[Dictionary] = []
 var _gate_timer: float = 0.0
+var _mark_image: Image
+var _mark_texture: ImageTexture
+var _marks_dirty: bool = false
+var _mark_upload_timer: float = 0.0
+const MARK_TEX_SCALE: int = 24
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
 	arena_type = type
@@ -64,12 +69,14 @@ func _build_from_definition(type: int) -> void:
 	_compute_road_bounds(rows)
 
 	_build_ground_plane()
+	_build_tire_mark_overlay()
 	if arena_mode == "sprint":
 		_build_grid_map(rows)
 	else:
 		_build_procedural_track(rows)
 	_build_spawn_and_waypoints(data)
 	_build_surface_zones(data)
+	_build_tire_stacks(data)
 	_build_checkpoints(data)
 
 	pickup_container = Node3D.new()
@@ -582,10 +589,13 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 func _build_surface_zones(data: Dictionary) -> void:
 	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
 	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
+	var oil_col := Color(0.04, 0.03, 0.06, 0.92)
 	for mc in data["mud_cells"]:
 		_create_surface_zone(_cell_to_world(mc.x, mc.y), OffroadConfig.SurfaceType.MUD, mud_col)
 	for wc in data["water_cells"]:
 		_create_surface_zone(_cell_to_world(wc.x, wc.y), OffroadConfig.SurfaceType.WATER, water_col)
+	for oc in data.get("oil_cells", []):
+		_create_surface_zone(_cell_to_world(oc.x, oc.y), OffroadConfig.SurfaceType.OIL, oil_col)
 
 func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.SurfaceType, color: Color) -> void:
 	var area = Area3D.new()
@@ -606,7 +616,13 @@ func _create_surface_zone(world_pos: Vector3, surface_type: OffroadConfig.Surfac
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.2 if surface_type == OffroadConfig.SurfaceType.WATER else 0.95
+	if surface_type == OffroadConfig.SurfaceType.OIL:
+		mat.roughness = 0.08
+		mat.metallic = 0.55
+	elif surface_type == OffroadConfig.SurfaceType.WATER:
+		mat.roughness = 0.2
+	else:
+		mat.roughness = 0.95
 	patch.material_override = mat
 	add_child(patch)
 
@@ -678,6 +694,12 @@ func _spawn_initial_pickups() -> void:
 		spawn_pickup(pickup_spots[i], ptype)
 
 func _process(delta: float) -> void:
+	if _marks_dirty and _mark_texture and _mark_image:
+		_mark_upload_timer += delta
+		if _mark_upload_timer >= 0.05:
+			_mark_upload_timer = 0.0
+			_marks_dirty = false
+			_mark_texture.update(_mark_image)
 	if not _shortcut_gates.is_empty():
 		_gate_timer = fmod(_gate_timer + delta, 6.0)
 		var should_open := (_gate_timer < 3.5)
@@ -704,6 +726,105 @@ func _spawn_random_pickup() -> void:
 	var pos = pickup_spots[randi() % pickup_spots.size()]
 	var ptype = OffroadPickup.PickupType.CASH if randf() < 0.65 else OffroadPickup.PickupType.NITRO
 	spawn_pickup(pos, ptype)
+
+func _build_tire_mark_overlay() -> void:
+	var w := maxi(64, grid_width * MARK_TEX_SCALE)
+	var h := maxi(64, grid_height * MARK_TEX_SCALE)
+	_mark_image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	_mark_image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	_mark_texture = ImageTexture.create_from_image(_mark_image)
+
+	var overlay := MeshInstance3D.new()
+	overlay.name = "TireMarkOverlay"
+	var pmesh := PlaneMesh.new()
+	pmesh.size = Vector2(grid_width * OffroadConfig.TILE_SIZE, grid_height * OffroadConfig.TILE_SIZE)
+	overlay.mesh = pmesh
+	overlay.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, 0.032, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _mark_texture
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.95
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	overlay.material_override = mat
+	add_child(overlay)
+
+func stamp_tire_mark(world_pos: Vector3, heading: float, intensity: float, surface: int) -> void:
+	if not _mark_image:
+		return
+	var total_w := grid_width * OffroadConfig.TILE_SIZE
+	var total_h := grid_height * OffroadConfig.TILE_SIZE
+	if total_w <= 0.0 or total_h <= 0.0:
+		return
+	var alpha := clampf(intensity * 0.42, 0.08, 0.55)
+	var col := Color(0.24, 0.16, 0.09, alpha)
+	match surface:
+		OffroadConfig.SurfaceType.ASPHALT:
+			col = Color(0.05, 0.05, 0.06, alpha)
+		OffroadConfig.SurfaceType.MUD:
+			col = Color(0.18, 0.11, 0.05, minf(0.65, alpha + 0.15))
+		OffroadConfig.SurfaceType.OIL:
+			col = Color(0.03, 0.03, 0.04, minf(0.65, alpha + 0.15))
+		OffroadConfig.SurfaceType.WASTELAND:
+			col = Color(0.30, 0.16, 0.08, alpha)
+
+	var img_w := _mark_image.get_width()
+	var img_h := _mark_image.get_height()
+	var right := Vector3(cos(heading), 0.0, -sin(heading))
+	var back := Vector3(-sin(heading), 0.0, -cos(heading))
+	for side: float in [-0.72, 0.72]:
+		var wp: Vector3 = world_pos + right * side + back * 0.95
+		var px := int((wp.x / total_w) * img_w)
+		var pz := int((wp.z / total_h) * img_h)
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var sx := px + dx
+				var sz := pz + dz
+				if sx >= 0 and sx < img_w and sz >= 0 and sz < img_h:
+					var existing := _mark_image.get_pixel(sx, sz)
+					var blended := existing.blend(col)
+					_mark_image.set_pixel(sx, sz, blended)
+	_marks_dirty = true
+
+func _build_tire_stacks(data: Dictionary) -> void:
+	var stacks: Array = data.get("tire_stacks", [])
+	if stacks.is_empty():
+		return
+	var rubber_mat := StandardMaterial3D.new()
+	rubber_mat.albedo_color = Color(0.11, 0.11, 0.13)
+	rubber_mat.roughness = 0.88
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.albedo_color = Color(0.88, 0.22, 0.16)
+	stripe_mat.roughness = 0.65
+
+	for sc in stacks:
+		var pos := _cell_to_world(sc.x, sc.y) + Vector3(0.0, 0.6, 0.0)
+		var rb := RigidBody3D.new()
+		rb.name = "TireStack"
+		rb.position = pos
+		rb.mass = 0.9
+		rb.linear_damp = 2.8
+		rb.angular_damp = 3.2
+		rb.collision_layer = OffroadConfig.COLLISION_LAYER_WORLD
+		rb.collision_mask = OffroadConfig.COLLISION_LAYER_WORLD | OffroadConfig.COLLISION_LAYER_TRUCKS
+
+		var col := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.75
+		cyl.height = 1.2
+		col.shape = cyl
+		rb.add_child(col)
+
+		for tier in range(3):
+			var tire := MeshInstance3D.new()
+			var tmesh := CylinderMesh.new()
+			tmesh.top_radius = 0.72
+			tmesh.bottom_radius = 0.72
+			tmesh.height = 0.36
+			tire.mesh = tmesh
+			tire.position = Vector3(0.0, -0.4 + tier * 0.4, 0.0)
+			tire.material_override = stripe_mat if tier == 2 else rubber_mat
+			rb.add_child(tire)
+		add_child(rb)
 
 func spawn_pickup(pos: Vector3, type: OffroadPickup.PickupType) -> OffroadPickup:
 	var item = OffroadPickup.new(type)

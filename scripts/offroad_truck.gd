@@ -8,6 +8,7 @@ signal lap_completed(truck: OffroadTruck, lap: int)
 signal race_finished(truck: OffroadTruck, rank: int)
 signal bump_occurred(force: float, pos: Vector3)
 signal pickup_collected_sfx(pickup_type: int)
+signal tire_mark_requested(world_pos: Vector3, heading: float, intensity: float, surface: int)
 
 enum ControlType {
 	HUMAN_KB1,
@@ -34,6 +35,7 @@ var heading_angle: float = PI * 0.5
 var current_speed: float = 0.0
 var drift_velocity: Vector2 = Vector2.ZERO
 var steer_input_visual: float = 0.0
+var lateral_slip_ratio: float = 0.0
 
 # Z-Elevation Jump Physics (Y-Achse)
 var z_height: float = 0.0
@@ -287,12 +289,21 @@ func _physics_process(delta: float) -> void:
 			OffroadConfig.SurfaceType.WASTELAND:
 				surface_drag = OffroadConfig.WASTELAND_SPEED_MULT
 				surface_grip_mult = OffroadConfig.WASTELAND_GRIP_MULT
+			OffroadConfig.SurfaceType.OIL:
+				surface_drag = 1.0
+				surface_grip_mult = OffroadConfig.OIL_GRIP_MULT
+				if drift_velocity.length() > 4.0:
+					heading_angle += sin(float(Time.get_ticks_msec()) * 0.012 + float(truck_id) * 1.7) * 1.5 * delta
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:
 		var turn_factor := clampf(absf(current_speed) / 8.0, 0.35, 1.0)
 		var dir_sign := 1.0 if current_speed >= 0.0 else -1.0
 		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * turn_factor * dir_sign * delta
+		# LiteRally-inspiriertes Straighten-Assist: fängt den Truck nach einem Drift sanft ab
+		if absf(steer) < 0.05 and z_height <= 0.05 and current_surface != OffroadConfig.SurfaceType.OIL and current_speed > 2.5 and drift_velocity.length() > 3.0:
+			var vel_angle := atan2(drift_velocity.x, drift_velocity.y)
+			heading_angle = lerp_angle(heading_angle, vel_angle, clampf(2.4 * delta, 0.0, 1.0))
 
 	var forward_2d := Vector2(sin(heading_angle), cos(heading_angle))
 
@@ -321,11 +332,19 @@ func _physics_process(delta: float) -> void:
 		grip = 0.15
 	drift_velocity = drift_velocity.lerp(target_vel, clampf(grip * 10.0 * delta, 0.0, 1.0))
 
+	var right_2d := Vector2(cos(heading_angle), -sin(heading_angle))
+	var lateral_speed := absf(drift_velocity.dot(right_2d))
+	lateral_slip_ratio = clampf(lateral_speed / 12.0, 0.0, 1.0) if z_height <= 0.05 else 0.0
+	if z_height <= 0.05 and drift_velocity.length() > 3.5:
+		if lateral_slip_ratio > 0.22 or nitro_active or current_surface == OffroadConfig.SurfaceType.MUD or current_surface == OffroadConfig.SurfaceType.OIL:
+			var mark_intensity := maxf(lateral_slip_ratio, 0.55 if (current_surface == OffroadConfig.SurfaceType.MUD or current_surface == OffroadConfig.SurfaceType.OIL) else 0.35)
+			tire_mark_requested.emit(global_position, heading_angle, mark_intensity, int(current_surface))
+
 	velocity = Vector3(drift_velocity.x, 0.0, drift_velocity.y)
 	if is_inside_tree():
 		move_and_slide()
 
-		# Kollisions-Reaktion & Abprall-Impuls zwischen Trucks
+		# Kollisions-Reaktion & Abprall-Impuls zwischen Trucks / Reifenstapeln
 		for i in range(get_slide_collision_count()):
 			var col_info := get_slide_collision(i)
 			var collider := col_info.get_collider()
@@ -337,6 +356,16 @@ func _physics_process(delta: float) -> void:
 					drift_velocity += n2 * OffroadConfig.TRUCK_BUMP_IMPULSE * 0.5
 					collider.drift_velocity -= n2 * OffroadConfig.TRUCK_BUMP_IMPULSE * 0.5
 					bump_occurred.emit(drift_velocity.length(), global_position)
+			elif collider is RigidBody3D:
+				var hit_dir: Vector3 = collider.global_position - global_position
+				hit_dir.y = 0.0
+				if hit_dir.length_squared() > 0.001:
+					hit_dir = hit_dir.normalized()
+					var spd := drift_velocity.length()
+					collider.apply_central_impulse(hit_dir * clampf(spd * 0.65, 3.0, 16.0) + Vector3(0.0, 1.8, 0.0))
+					collider.apply_torque_impulse(Vector3(hit_dir.z, 0.4, -hit_dir.x) * 3.5)
+					current_speed *= 0.94
+					bump_occurred.emit(spd * 0.5, global_position)
 			else:
 				# Sanftes Abgleiten entlang der Leitplanke ohne kompletten Stillstand
 				var normal_xz := Vector2(col_info.get_normal().x, col_info.get_normal().z)
