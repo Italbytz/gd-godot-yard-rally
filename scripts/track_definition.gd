@@ -115,16 +115,16 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				"start_cell": Vector2i(4, 5),
 				"start_yaw": PI * 0.5,
 				"waypoints_grid": [
-					Vector2(6.5, 5.0), Vector2(10.0, 5.0), Vector2(10.0, 3.0),
-					Vector2(8.0, 3.0), Vector2(6.0, 3.0), Vector2(6.0, 1.0),
-					Vector2(3.5, 1.0), Vector2(1.0, 1.0),
-					Vector2(1.0, 3.0), Vector2(1.0, 5.0), Vector2(2.5, 5.0)
+					Vector2(7.0, 5.0), Vector2(9.6, 5.0), Vector2(9.6, 4.2),
+					Vector2(8.2, 4.0), Vector2(7.8, 3.2), Vector2(6.2, 3.0),
+					Vector2(6.0, 1.0), Vector2(3.5, 1.0), Vector2(1.3, 1.3),
+					Vector2(1.0, 3.0), Vector2(1.3, 4.7), Vector2(2.5, 5.0)
 				],
 				"checkpoints_grid": [
-					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(8.0, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(3.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
-					{"cell": Vector2(1.0, 3.0), "size": Vector3(9.0, 4.0, 2.0)}
+					{"cell": Vector2(4.2, 5.0), "size": Vector3(2.5, 4.0, 10.0)},
+					{"cell": Vector2(7.0, 3.0), "size": Vector3(3.0, 4.0, 10.0)},
+					{"cell": Vector2(3.5, 1.0), "size": Vector3(2.5, 4.0, 10.0)},
+					{"cell": Vector2(1.0, 3.0), "size": Vector3(10.0, 4.0, 2.5)}
 				],
 				"mud_cells": [Vector2(8.0, 5.0)],
 				"water_cells": [Vector2(3.0, 1.0)],
