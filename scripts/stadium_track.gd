@@ -37,6 +37,7 @@ var _mark_image: Image
 var _mark_texture: ImageTexture
 var _marks_dirty: bool = false
 var _mark_upload_timer: float = 0.0
+var _heightmap_m: PackedFloat32Array = PackedFloat32Array()
 const MARK_TEX_SCALE: int = 24
 
 func _init(type: int = TrackDefinition.ArenaType.OVAL_CLASSIC) -> void:
@@ -64,6 +65,7 @@ func _ready() -> void:
 func _build_from_definition(type: int) -> void:
 	var data: Dictionary = TrackDefinition.get_arena_data(type)
 	_apply_arena_metadata(data)
+	_heightmap_m = data.get("heightmap_m", PackedFloat32Array())
 
 	var rows: Array = data["grid"]
 	grid_height = rows.size()
@@ -114,7 +116,8 @@ func _build_ground_plane() -> void:
 	var pmesh = PlaneMesh.new()
 	pmesh.size = Vector2(320.0, 320.0)
 	grass.mesh = pmesh
-	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, -0.02, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
+	var floor_y := -2.8 if arena_mode == "generally" else -0.02
+	grass.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, floor_y, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
 	var gmat = StandardMaterial3D.new()
 	if arena_mode == "sprint":
 		gmat.albedo_color = Color(0.24, 0.48, 0.24)
@@ -851,10 +854,13 @@ func _build_generally_track(data: Dictionary) -> void:
 		var ltex := ImageTexture.create_from_image(noisy_img)
 		var lmesh := MeshInstance3D.new()
 		lmesh.name = "GenerallyLandmap"
-		var pmesh := PlaneMesh.new()
-		pmesh.size = Vector2(total_w, total_h)
-		lmesh.mesh = pmesh
-		lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
+		if _heightmap_m.size() == 4096:
+			lmesh.mesh = _build_heightmap_mesh(total_w, total_h, 0.015)
+		else:
+			var pmesh := PlaneMesh.new()
+			pmesh.size = Vector2(total_w, total_h)
+			lmesh.mesh = pmesh
+			lmesh.position = Vector3(total_w * 0.5, 0.015, total_h * 0.5)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = ltex
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -888,8 +894,9 @@ func _build_generally_track(data: Dictionary) -> void:
 		_add_generally_start_banner(data["start_pos"], float(data.get("start_yaw", 0.0)))
 
 func _add_generally_start_banner(pos: Vector3, yaw: float) -> void:
+	var gh := get_ground_height(pos)
 	var banner := Node3D.new()
-	banner.position = pos
+	banner.position = Vector3(pos.x, gh, pos.z)
 	banner.rotation.y = yaw
 	var strip := MeshInstance3D.new()
 	var smesh := BoxMesh.new()
@@ -936,7 +943,8 @@ func _spawn_generally_entities(entities: Array) -> void:
 
 	for ent in entities:
 		var etype: String = str(ent.get("type", "tree"))
-		var pos: Vector3 = ent["pos"]
+		var pos_raw: Vector3 = ent["pos"]
+		var pos := Vector3(pos_raw.x, get_ground_height(pos_raw), pos_raw.z)
 		if etype == "tree":
 			var col := CollisionShape3D.new()
 			var cyl := CylinderShape3D.new()
@@ -1054,10 +1062,13 @@ func _build_tire_mark_overlay() -> void:
 
 	var overlay := MeshInstance3D.new()
 	overlay.name = "TireMarkOverlay"
-	var pmesh := PlaneMesh.new()
-	pmesh.size = Vector2(grid_width * OffroadConfig.TILE_SIZE, grid_height * OffroadConfig.TILE_SIZE)
-	overlay.mesh = pmesh
-	overlay.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, 0.032, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
+	if _heightmap_m.size() == 4096:
+		overlay.mesh = _build_heightmap_mesh(grid_width * OffroadConfig.TILE_SIZE, grid_height * OffroadConfig.TILE_SIZE, 0.036)
+	else:
+		var pmesh := PlaneMesh.new()
+		pmesh.size = Vector2(grid_width * OffroadConfig.TILE_SIZE, grid_height * OffroadConfig.TILE_SIZE)
+		overlay.mesh = pmesh
+		overlay.position = Vector3(grid_width * 0.5 * OffroadConfig.TILE_SIZE, 0.032, grid_height * 0.5 * OffroadConfig.TILE_SIZE)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = _mark_texture
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1109,7 +1120,8 @@ func _build_tire_stacks(data: Dictionary) -> void:
 	var tire_scene := load("res://models/prop-tire-stack.glb") as PackedScene
 
 	for sc in stacks:
-		var pos := _cell_to_world(sc.x, sc.y) + Vector3(0.0, 0.6, 0.0)
+		var raw_p := _cell_to_world(sc.x, sc.y)
+		var pos := Vector3(raw_p.x, get_ground_height(raw_p) + 0.6, raw_p.z)
 		var rb := RigidBody3D.new()
 		rb.name = "TireStack"
 		rb.position = pos
@@ -1170,8 +1182,59 @@ func _apply_micro_noise_to_image(img: Image, strength: float) -> void:
 			var n := noise.get_noise_2d(float(x), float(y)) * strength
 			img.set_pixel(x, y, Color(clampf(c.r + n, 0.0, 1.0), clampf(c.g + n, 0.0, 1.0), clampf(c.b + n, 0.0, 1.0), c.a))
 
+func get_ground_height(world_pos: Vector3) -> float:
+	if _heightmap_m.size() != 4096:
+		return 0.0
+	var total_w := float(grid_width) * OffroadConfig.TILE_SIZE
+	var total_h := float(grid_height) * OffroadConfig.TILE_SIZE
+	if total_w <= 0.0 or total_h <= 0.0:
+		return 0.0
+	var fx := clampf((world_pos.x / total_w) * 63.0, 0.0, 63.0)
+	var fz := clampf((world_pos.z / total_h) * 63.0, 0.0, 63.0)
+	var x0 := int(floor(fx))
+	var x1 := mini(63, x0 + 1)
+	var z0 := int(floor(fz))
+	var z1 := mini(63, z0 + 1)
+	var tx := fx - float(x0)
+	var tz := fz - float(z0)
+	var h00 := _heightmap_m[z0 * 64 + x0]
+	var h10 := _heightmap_m[z0 * 64 + x1]
+	var h01 := _heightmap_m[z1 * 64 + x0]
+	var h11 := _heightmap_m[z1 * 64 + x1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+func get_ground_slope(world_pos: Vector3, heading: float) -> float:
+	if _heightmap_m.size() != 4096:
+		return 0.0
+	var fwd := Vector3(sin(heading), 0.0, cos(heading))
+	var h_ahead := get_ground_height(world_pos + fwd * 1.5)
+	var h_behind := get_ground_height(world_pos - fwd * 1.5)
+	return (h_ahead - h_behind) / 3.0
+
+func _build_heightmap_mesh(total_w: float, total_h: float, y_offset: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for gz in range(63):
+		for gx in range(63):
+			var u0 := float(gx) / 63.0
+			var u1 := float(gx + 1) / 63.0
+			var v0 := float(gz) / 63.0
+			var v1 := float(gz + 1) / 63.0
+			var p00 := Vector3(u0 * total_w, _heightmap_m[gz * 64 + gx] + y_offset, v0 * total_h)
+			var p10 := Vector3(u1 * total_w, _heightmap_m[gz * 64 + (gx + 1)] + y_offset, v0 * total_h)
+			var p01 := Vector3(u0 * total_w, _heightmap_m[(gz + 1) * 64 + gx] + y_offset, v1 * total_h)
+			var p11 := Vector3(u1 * total_w, _heightmap_m[(gz + 1) * 64 + (gx + 1)] + y_offset, v1 * total_h)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+	st.generate_normals()
+	return st.commit()
+
 func spawn_pickup(pos: Vector3, type: OffroadPickup.PickupType) -> OffroadPickup:
 	var item = OffroadPickup.new(type)
-	item.position = pos
+	item.position = Vector3(pos.x, get_ground_height(pos), pos.z)
 	pickup_container.add_child(item)
 	return item

@@ -185,15 +185,29 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				grass_votes[cell_i] += 1
 			pixel_idx += 1
 
-	# Heightmap (64x64): render water where height < water_level
+	# Heightmap (64x64): render water where height < water_level + hillshading + store 3D heights
 	var deep_water_points: Array = []
+	var heightmap_m := PackedFloat32Array()
 	if pos + 2 > bytes.size():
 		return {}
 	var hm_size := _u16(bytes, pos)
 	pos += 2
 	if pos + hm_size > bytes.size():
 		return {}
-	if hm_size == 4096 and water_level > 0:
+	if hm_size == 4096:
+		heightmap_m.resize(4096)
+		var base_h := 128.0
+		var h_scale := 0.062
+		var water_y := clampf((float(water_level) - base_h) * h_scale, -2.5, 8.0) if water_level > 0 else -99.0
+		for hy in range(64):
+			var cy := 63 - hy
+			for hx in range(64):
+				var h_raw := float(bytes[pos + hy * 64 + hx])
+				var y_m := clampf((h_raw - base_h) * h_scale, -2.5, 8.0)
+				if water_level > 0 and h_raw < float(water_level):
+					y_m = water_y
+				heightmap_m[cy * 64 + hx] = y_m
+
 		var water_col := Color(0.24, 0.58, 0.86)
 		var wl_f := float(water_level)
 		for py in range(LANDMAP_SIZE):
@@ -212,18 +226,27 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 				var h01 := float(bytes[pos + y1 * 64 + x0])
 				var h11 := float(bytes[pos + y1 * 64 + x1])
 				var h_interp := lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), ty)
-				if h_interp < wl_f:
+				if water_level > 0 and h_interp < wl_f:
 					landmap.set_pixel(px, py, water_col)
 					var gx := mini(surf_grid_w - 1, (px * surf_grid_w) / LANDMAP_SIZE)
 					water_votes[gz * surf_grid_w + gx] += 1
-		for cy in range(1, 63, 2):
-			var hy := 63 - cy
-			for cx in range(1, 63, 2):
-				var idx_h := pos + hy * 64 + cx
-				if int(bytes[idx_h]) < water_level:
-					cost_grid[cy * 64 + cx] = 5000
-					if int(bytes[idx_h - 1]) < water_level and int(bytes[idx_h + 1]) < water_level and int(bytes[idx_h - 64]) < water_level and int(bytes[idx_h + 64]) < water_level:
-						deep_water_points.append(Vector3((float(cx) + 0.5) / 64.0 * ARENA_WIDTH_M, 0.0, (float(cy) + 0.5) / 64.0 * ARENA_HEIGHT_M))
+				else:
+					# Directional hillshade from heightmap gradient
+					var dh_x := (h10 - h00) * (1.0 - ty) + (h11 - h01) * ty
+					var dh_y := (h01 - h00) * (1.0 - tx) + (h11 - h10) * tx
+					var shade := clampf(1.0 + (-dh_x + dh_y) * 0.018, 0.74, 1.24)
+					if absf(shade - 1.0) > 0.01:
+						var c := landmap.get_pixel(px, py)
+						landmap.set_pixel(px, py, Color(clampf(c.r * shade, 0.0, 1.0), clampf(c.g * shade, 0.0, 1.0), clampf(c.b * shade, 0.0, 1.0), c.a))
+		if water_level > 0:
+			for cy in range(1, 63, 2):
+				var hy := 63 - cy
+				for cx in range(1, 63, 2):
+					var idx_h := pos + hy * 64 + cx
+					if int(bytes[idx_h]) < water_level:
+						cost_grid[cy * 64 + cx] = 5000
+						if int(bytes[idx_h - 1]) < water_level and int(bytes[idx_h + 1]) < water_level and int(bytes[idx_h - 64]) < water_level and int(bytes[idx_h + 64]) < water_level:
+							deep_water_points.append(Vector3((float(cx) + 0.5) / 64.0 * ARENA_WIDTH_M, 0.0, (float(cy) + 0.5) / 64.0 * ARENA_HEIGHT_M))
 	pos += hm_size
 
 	# Entities (trees, tire stacks, buildings, walls)
@@ -403,6 +426,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"waypoints_world": waypoints_world,
 		"checkpoints_world": checkpoints_world,
 		"landmap_image": landmap,
+		"heightmap_m": heightmap_m,
 		"mud_cells": mud_cells,
 		"water_cells": water_cells,
 		"oil_cells": oil_cells,

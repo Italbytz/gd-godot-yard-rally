@@ -93,6 +93,7 @@ var _reverse_recovery_timer: float = 0.0
 var _stuck_recoveries: int = 0
 var other_trucks: Array = []
 var pickup_container: Node3D
+var track_ref: Node = null
 
 func _init(id: int = 0, ai: bool = false) -> void:
 	truck_id = id
@@ -332,6 +333,15 @@ func _physics_process(delta: float) -> void:
 			current_speed = move_toward(current_speed, -OffroadConfig.BASE_REVERSE_SPEED, accel * 0.7 * delta)
 	else:
 		current_speed = move_toward(current_speed, 0.0, OffroadConfig.BASE_ACCEL * 0.45 * delta)
+
+	# Slope physics: uphill slows down, downhill accelerates slightly
+	if track_ref and is_instance_valid(track_ref) and z_height <= 0.05 and track_ref.has_method("get_ground_slope"):
+		var pos_for_slope := global_position if is_inside_tree() else position
+		var slope: float = track_ref.get_ground_slope(pos_for_slope, heading_angle)
+		if slope > 0.0:
+			current_speed = maxf(0.0, current_speed - slope * 18.0 * delta)
+		elif slope < 0.0:
+			current_speed = minf(max_spd * 1.15, current_speed - slope * 10.0 * delta)
 
 	var target_vel := forward_2d * current_speed
 	var grip := get_effective_grip() * surface_grip_mult
@@ -622,8 +632,15 @@ func auto_buy_ai_upgrades() -> void:
 func _update_visuals(delta: float) -> void:
 	rotation.y = heading_angle
 	if visual_pivot:
-		visual_pivot.position.y = z_height
-		var pitch := clampf(-z_velocity * 0.035, -0.35, 0.35) if z_height > 0.05 else 0.0
+		var gh := 0.0
+		var slope_pitch := 0.0
+		if track_ref and is_instance_valid(track_ref) and track_ref.has_method("get_ground_height"):
+			var p3 := global_position if is_inside_tree() else position
+			gh = track_ref.get_ground_height(p3)
+			if z_height <= 0.05:
+				slope_pitch = clampf(-atan(track_ref.get_ground_slope(p3, heading_angle)), -0.35, 0.35)
+		visual_pivot.position.y = gh + z_height
+		var pitch := clampf(-z_velocity * 0.035, -0.35, 0.35) if z_height > 0.05 else slope_pitch
 		visual_pivot.rotation.x = pitch
 
 	var wheel_spin := current_speed * delta * 1.4
