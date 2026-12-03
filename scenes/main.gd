@@ -139,17 +139,17 @@ func _spawn_trucks() -> void:
 		truck.race_finished.connect(_on_truck_race_finished)
 		truck.checkpoint_passed.connect(func(tr: OffroadTruck, _cp: int):
 			if not tr.is_ai and sound_manager:
-				sound_manager.play_tone(740.0, 0.06)
+				sound_manager.play_sfx("checkpoint")
 		)
 		truck.checkpoint_missed.connect(func(tr: OffroadTruck, _cp: int):
 			if not tr.is_ai:
 				if sound_manager:
-					sound_manager.play_tone(260.0, 0.14)
+					sound_manager.play_sfx("miss", 0.02)
 				if hud:
 					hud.show_banner("P%d: CHECKPOINT VERPASST!" % (tr.truck_id + 1), 1.2, Color(1.0, 0.42, 0.25))
 		)
 		truck.bump_occurred.connect(_on_truck_bump)
-		truck.pickup_collected_sfx.connect(func(_t): if sound_manager: sound_manager.play_tone(880.0, 0.10))
+		truck.pickup_collected_sfx.connect(func(_t): if sound_manager: sound_manager.play_sfx("pickup"))
 		truck.tire_mark_requested.connect(func(pos: Vector3, heading: float, intensity: float, surface: int):
 			if track and is_instance_valid(track):
 				track.stamp_tire_mark(pos, heading, intensity, surface)
@@ -682,7 +682,7 @@ func _process(delta: float) -> void:
 			if hud:
 				hud.show_banner("🏁 GO! 🏁", 1.2, Color(0.2, 0.95, 0.35))
 			if sound_manager:
-				sound_manager.play_tone(660.0, 0.18)
+				sound_manager.play_sfx("go", 0.0)
 
 	if current_phase == GamePhase.RACING:
 		_rec_lap_time += delta
@@ -753,6 +753,8 @@ func _on_truck_lap_completed(truck: OffroadTruck, lap: int) -> void:
 		_rec_sample_accum = 0.0
 		_rec_samples.clear()
 		_ghost_lap_time = 0.0
+	if not truck.is_ai and sound_manager:
+		sound_manager.play_sfx("lap", 0.02)
 	if lap == total_laps and not truck.is_ai and hud:
 		hud.show_banner("🏳 FINAL LAP! 🏳", 1.8, Color.WHITE)
 
@@ -778,6 +780,9 @@ func _on_truck_race_finished(truck: OffroadTruck, _rank: int) -> void:
 	truck.cash += prize
 	series_points[truck.truck_id] = series_points.get(truck.truck_id, 0) + pts
 
+	if finish_counter == 1 or not truck.is_ai:
+		if sound_manager:
+			sound_manager.play_sfx("finish", 0.0)
 	if finish_counter == 1 and hud:
 		hud.show_banner("🏆 1ST: %s! (+$%d)" % [truck.player_name, prize], 2.5, truck.truck_color)
 

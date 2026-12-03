@@ -6,6 +6,9 @@ var _engine_player: AudioStreamPlayer
 var _skid_player: AudioStreamPlayer
 var _impact_player: AudioStreamPlayer
 var _sfx_player: AudioStreamPlayer
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_pool_idx: int = 0
+var _sfx_tracks: Dictionary = {}
 var _music_player: AudioStreamPlayer
 var _music_tracks: Dictionary = {}
 var _current_music_key: String = ""
@@ -29,7 +32,39 @@ func _ready() -> void:
 	_sfx_player.volume_db = -10.0
 	add_child(_sfx_player)
 
+	_setup_sfx()
 	_setup_music()
+
+func _setup_sfx() -> void:
+	for _i in range(4):
+		var p := AudioStreamPlayer.new()
+		p.bus = "Master"
+		add_child(p)
+		_sfx_pool.append(p)
+	var sfx_paths := {
+		"checkpoint": "res://audio/sfx_checkpoint.ogg",
+		"miss": "res://audio/sfx_miss.ogg",
+		"pickup": "res://audio/sfx_pickup.ogg",
+		"go": "res://audio/sfx_go.ogg",
+		"lap": "res://audio/sfx_lap.ogg",
+		"finish": "res://audio/sfx_finish.ogg",
+	}
+	for k in sfx_paths:
+		if ResourceLoader.exists(sfx_paths[k]):
+			_sfx_tracks[k] = load(sfx_paths[k])
+
+func play_sfx(key: String, pitch_jitter: float = 0.04, vol_db: float = -4.0) -> void:
+	if _is_headless or _sfx_pool.is_empty():
+		return
+	var st = _sfx_tracks.get(key)
+	if st == null:
+		return
+	var p := _sfx_pool[_sfx_pool_idx]
+	_sfx_pool_idx = (_sfx_pool_idx + 1) % _sfx_pool.size()
+	p.stream = st
+	p.volume_db = vol_db
+	p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
+	p.play()
 
 func _setup_music() -> void:
 	_music_player = AudioStreamPlayer.new()
