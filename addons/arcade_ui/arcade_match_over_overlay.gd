@@ -3,6 +3,7 @@ extends Control
 
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 ## Einheitlicher Match-/Cup-Abschluss-Screen für Couch-Multiplayer-Spiele (Gamepad + Touch + Maus).
 
@@ -69,7 +70,7 @@ func _build_ui() -> void:
 	vbox.add_child(btn_row)
 
 	rematch_btn = Button.new()
-	rematch_btn.text = "▶ REMATCH"
+	rematch_btn.text = ArcadeI18n.t("OVER_REMATCH")
 	rematch_btn.custom_minimum_size = Vector2(200, 48)
 	rematch_btn.pressed.connect(func() -> void:
 		visible = false
@@ -78,7 +79,7 @@ func _build_ui() -> void:
 	btn_row.add_child(rematch_btn)
 
 	lobby_btn = Button.new()
-	lobby_btn.text = "ZURÜCK ZUR LOBBY"
+	lobby_btn.text = ArcadeI18n.t("OVER_LOBBY")
 	lobby_btn.custom_minimum_size = Vector2(200, 48)
 	lobby_btn.pressed.connect(func() -> void:
 		visible = false

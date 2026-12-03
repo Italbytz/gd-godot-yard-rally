@@ -6,6 +6,7 @@ const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeAudio = preload("res://addons/arcade_ui/arcade_audio.gd")
 const ArcadeIcons = preload("res://addons/arcade_ui/arcade_icons.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 const BRANDING_LOGO_PATH := "res://addons/arcade_ui/assets/branding/hshl_logo.png"
 
@@ -20,6 +21,7 @@ signal master_volume_changed(linear: float)
 signal music_volume_changed(linear: float)
 signal sfx_volume_changed(linear: float)
 signal touch_toggled
+signal locale_changed(locale: String)
 
 var current_page: Page = Page.MAIN
 var auto_fullscreen: bool = true
@@ -57,6 +59,9 @@ var _music_slider: HSlider
 var _sfx_slider: HSlider
 var _fs_btn: Button
 var _touch_btn: Button
+var _lang_btn: Button
+var _subpage_headers: Dictionary = {}
+var _slider_labels: Dictionary = {}
 var _branding_badge: PanelContainer
 var _branding_logo: TextureRect
 var branding_enabled: bool = ArcadeDefaults.SHOW_BRANDING_BY_DEFAULT
@@ -68,6 +73,7 @@ var _slider_focus_boxes: Array[StyleBoxFlat] = []
 
 func _init(game_title: String = "COUCH GAME", subtitle_text: String = "") -> void:
 	name = "ArcadeMenuShell"
+	ArcadeI18n.init_locale()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = ArcadeTheme.build()
 	_build_shell(game_title, subtitle_text)
@@ -164,30 +170,30 @@ void fragment() {
 	_main_vbox.add_theme_constant_override("separation", 10)
 	main_center.add_child(_main_vbox)
 
-	_start_btn = _add_main_btn("SPIEL STARTEN", func() -> void:
+	_start_btn = _add_main_btn(ArcadeI18n.t("MENU_START"), func() -> void:
 		if audio:
 			audio.play_sfx("confirm")
 			if auto_lobby_music:
 				audio.stop_lobby_music()
 		start_requested.emit()
 	, "play")
-	_players_btn = _add_main_btn("SPIELER & STEUERUNG", func() -> void:
+	_players_btn = _add_main_btn(ArcadeI18n.t("MENU_PLAYERS"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.PLAYERS)
 	, "players")
-	_arena_btn = _add_main_btn("ARENA", func() -> void:
+	_arena_btn = _add_main_btn(ArcadeI18n.t("MENU_ARENA"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.ARENA)
 	, "arena")
-	_match_btn = _add_main_btn("MATCH & REGELN", func() -> void:
+	_match_btn = _add_main_btn(ArcadeI18n.t("MENU_MATCH"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.MATCH)
 	, "trophy")
-	_settings_btn = _add_main_btn("EINSTELLUNGEN", func() -> void:
+	_settings_btn = _add_main_btn(ArcadeI18n.t("MENU_SETTINGS"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.SETTINGS)
 	, "settings")
-	_extra_btn = _add_main_btn("BESTENLISTE", func() -> void:
+	_extra_btn = _add_main_btn(ArcadeI18n.t("MENU_LEADERBOARD"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.EXTRA)
 	, "leaderboard")
@@ -195,11 +201,11 @@ void fragment() {
 	_refresh_main_focus()
 
 	# --- SUBPAGES ---
-	players_box = _make_subpage(root_vbox, Page.PLAYERS, "SPIELER & STEUERUNG")
-	arena_box = _make_subpage(root_vbox, Page.ARENA, "ARENA")
-	match_box = _make_subpage(root_vbox, Page.MATCH, "MATCH & REGELN")
-	settings_box = _make_subpage(root_vbox, Page.SETTINGS, "EINSTELLUNGEN")
-	extra_box = _make_subpage(root_vbox, Page.EXTRA, "BESTENLISTE")
+	players_box = _make_subpage(root_vbox, Page.PLAYERS, ArcadeI18n.t("MENU_PLAYERS"))
+	arena_box = _make_subpage(root_vbox, Page.ARENA, ArcadeI18n.t("MENU_ARENA"))
+	match_box = _make_subpage(root_vbox, Page.MATCH, ArcadeI18n.t("MENU_MATCH"))
+	settings_box = _make_subpage(root_vbox, Page.SETTINGS, ArcadeI18n.t("MENU_SETTINGS"))
+	extra_box = _make_subpage(root_vbox, Page.EXTRA, ArcadeI18n.t("MENU_LEADERBOARD"))
 
 	_footer_lbl = Label.new()
 	_footer_lbl.visible = show_input_hints
@@ -242,6 +248,7 @@ func _make_subpage(parent: VBoxContainer, page: Page, header_text: String) -> VB
 	hdr.add_theme_color_override("font_color", _accent_color.lightened(0.08))
 	wrap.add_child(hdr)
 	_page_headers.append(hdr)
+	_subpage_headers[page] = hdr
 
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
@@ -258,7 +265,7 @@ func _make_subpage(parent: VBoxContainer, page: Page, header_text: String) -> VB
 
 	var back_btn := Button.new()
 	back_btn.icon = ArcadeIcons.get_icon("back")
-	back_btn.text = "ZURÜCK"
+	back_btn.text = ArcadeI18n.t("MENU_BACK")
 	back_btn.add_theme_constant_override("h_separation", 8)
 	back_btn.custom_minimum_size = Vector2(240, 44)
 	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -274,15 +281,15 @@ func _make_subpage(parent: VBoxContainer, page: Page, header_text: String) -> VB
 
 func _build_default_settings() -> void:
 	ArcadeAudio.ensure_buses()
-	_master_slider = _make_slider_row(settings_box, "Master", 1.0, func(v: float) -> void:
+	_master_slider = _make_slider_row(settings_box, ArcadeI18n.t("SET_MASTER"), 1.0, func(v: float) -> void:
 		_set_bus_linear(&"Master", v)
 		master_volume_changed.emit(v)
 	)
-	_music_slider = _make_slider_row(settings_box, "Musik", 0.85, func(v: float) -> void:
+	_music_slider = _make_slider_row(settings_box, ArcadeI18n.t("SET_MUSIC"), 0.85, func(v: float) -> void:
 		_set_bus_linear(&"Music", v)
 		music_volume_changed.emit(v)
 	)
-	_sfx_slider = _make_slider_row(settings_box, "SFX", 1.0, func(v: float) -> void:
+	_sfx_slider = _make_slider_row(settings_box, ArcadeI18n.t("SET_SFX"), 1.0, func(v: float) -> void:
 		_set_bus_linear(&"SFX", v)
 		if _focus_sfx_ready and audio:
 			audio.play_sfx("move")
@@ -292,22 +299,58 @@ func _build_default_settings() -> void:
 	_fs_btn = Button.new()
 	_fs_btn.custom_minimum_size = Vector2(360, 44)
 	_fs_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_fs_btn.text = "Vollbild: AN" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "Vollbild: AUS"
+	_fs_btn.text = ArcadeI18n.t("SET_FS_ON") if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else ArcadeI18n.t("SET_FS_OFF")
 	_fs_btn.pressed.connect(func() -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		_fs_btn.text = "Vollbild: AUS" if is_fs else "Vollbild: AN"
+		_fs_btn.text = ArcadeI18n.t("SET_FS_OFF") if is_fs else ArcadeI18n.t("SET_FS_ON")
 	)
 	settings_box.add_child(_fs_btn)
 
 	_touch_btn = Button.new()
 	_touch_btn.custom_minimum_size = Vector2(360, 44)
 	_touch_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_touch_btn.text = "Touch-Buttons umschalten"
+	_touch_btn.text = ArcadeI18n.t("SET_TOUCH")
 	_touch_btn.pressed.connect(func() -> void: touch_toggled.emit())
 	settings_box.add_child(_touch_btn)
 
-	wire_subpage_focus(Page.SETTINGS, [_master_slider, _music_slider, _sfx_slider, _fs_btn, _touch_btn])
+	_lang_btn = Button.new()
+	_lang_btn.custom_minimum_size = Vector2(360, 44)
+	_lang_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lang_btn.text = ArcadeI18n.t("SET_LANG")
+	_lang_btn.pressed.connect(func() -> void:
+		var new_loc := ArcadeI18n.toggle_locale()
+		refresh_i18n()
+		locale_changed.emit(new_loc)
+	)
+	settings_box.add_child(_lang_btn)
+
+	wire_subpage_focus(Page.SETTINGS, [_master_slider, _music_slider, _sfx_slider, _fs_btn, _touch_btn, _lang_btn])
+
+func refresh_i18n() -> void:
+	if _start_btn: _start_btn.text = ArcadeI18n.t("MENU_START")
+	if _players_btn: _players_btn.text = ArcadeI18n.t("MENU_PLAYERS")
+	if _arena_btn: _arena_btn.text = ArcadeI18n.t("MENU_ARENA")
+	if _match_btn: _match_btn.text = ArcadeI18n.t("MENU_MATCH")
+	if _settings_btn: _settings_btn.text = ArcadeI18n.t("MENU_SETTINGS")
+	if _extra_btn: _extra_btn.text = ArcadeI18n.t("MENU_LEADERBOARD")
+	var hdr_keys := {
+		Page.PLAYERS: "MENU_PLAYERS",
+		Page.ARENA: "MENU_ARENA",
+		Page.MATCH: "MENU_MATCH",
+		Page.SETTINGS: "MENU_SETTINGS",
+		Page.EXTRA: "MENU_LEADERBOARD"
+	}
+	for p in hdr_keys:
+		var lbl: Label = _subpage_headers.get(p)
+		if lbl: lbl.text = ArcadeI18n.t(hdr_keys[p])
+	for p in _back_btns:
+		var bb: Button = _back_btns[p]
+		if bb: bb.text = ArcadeI18n.t("MENU_BACK")
+	if _fs_btn:
+		_fs_btn.text = ArcadeI18n.t("SET_FS_ON") if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else ArcadeI18n.t("SET_FS_OFF")
+	if _touch_btn: _touch_btn.text = ArcadeI18n.t("SET_TOUCH")
+	if _lang_btn: _lang_btn.text = ArcadeI18n.t("SET_LANG")
 
 func _make_slider_row(parent: VBoxContainer, label_text: String, initial: float, cb: Callable) -> HSlider:
 	var row_box := PanelContainer.new()

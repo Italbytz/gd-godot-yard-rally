@@ -3,6 +3,7 @@ extends Control
 
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 ## Couch-taugliche Namenseingabe (Gamepad D-Pad + A, Touch, Maus & Tastatur).
 
@@ -56,7 +57,7 @@ func _build_ui() -> void:
 	card.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.text = "SPIELERNAME EINGEBEN"
+	_title_label.text = ArcadeI18n.t("MODAL_ENTER_NAME")
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.add_theme_color_override("font_color", _accent_color.lightened(0.1))
@@ -92,7 +93,7 @@ func _build_ui() -> void:
 		_key_btns.append(btn)
 
 	_cancel_btn = Button.new()
-	_cancel_btn.text = "ABBRECHEN"
+	_cancel_btn.text = ArcadeI18n.t("MODAL_CANCEL")
 	_cancel_btn.custom_minimum_size = Vector2(200, 40)
 	_cancel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_cancel_btn.focus_mode = Control.FOCUS_ALL

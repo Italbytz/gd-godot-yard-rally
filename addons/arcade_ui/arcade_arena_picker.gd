@@ -4,6 +4,7 @@ extends VBoxContainer
 ## Wiederverwendbare Turnier-/Arena-Auswahl mit Kategorie-/Tag-Filtern, Pool-Toggles und Vorschau.
 
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 signal pool_changed(enabled_ids: Array[String])
 signal arena_focused(arena_id: String)
@@ -264,7 +265,7 @@ func _build_filter_modal() -> void:
 	panel.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "FILTER WÄHLEN"
+	hdr.text = ArcadeI18n.t("PICKER_FILTER_TITLE")
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hdr.add_theme_font_size_override("font_size", 18)
 	hdr.add_theme_color_override("font_color", _accent_color)
@@ -282,7 +283,7 @@ func _build_filter_modal() -> void:
 	sc.add_child(_filter_list)
 
 	_filter_close_btn = Button.new()
-	_filter_close_btn.text = "SCHLIESSEN"
+	_filter_close_btn.text = ArcadeI18n.t("PICKER_CLOSE")
 	_filter_close_btn.custom_minimum_size = Vector2(200, 38)
 	_filter_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_filter_close_btn.focus_mode = Control.FOCUS_ALL
@@ -501,8 +502,8 @@ func _rebuild_actions() -> void:
 	_action_btns.append(_filter_btn)
 
 	var specs := [
-		{"label": "AN", "cb": func() -> void: set_filtered_enabled(true)},
-		{"label": "AUS", "cb": func() -> void: set_filtered_enabled(false)},
+		{"label": ArcadeI18n.t("PICKER_ON"), "cb": func() -> void: set_filtered_enabled(true)},
+		{"label": ArcadeI18n.t("PICKER_OFF"), "cb": func() -> void: set_filtered_enabled(false)},
 	]
 	for spec in specs:
 		var b := Button.new()
@@ -530,10 +531,10 @@ func _refresh_preview() -> void:
 	var idx := _find_index(_selected_id)
 	var enabled_count := get_enabled_ids().size()
 	if idx < 0:
-		_preview_title.text = "KEINE ARENA"
+		_preview_title.text = ArcadeI18n.t("PICKER_NO_ARENA")
 		_preview_tex.texture = null
 		_preview_meta.text = ""
-		_preview_pool.text = "Im Pool: %d / %d" % [enabled_count, _arenas.size()]
+		_preview_pool.text = ArcadeI18n.t("PICKER_IN_POOL_FMT") % [enabled_count, _arenas.size()]
 		_toggle_btn.visible = false
 		return
 
@@ -546,9 +547,9 @@ func _refresh_preview() -> void:
 	var tags: Array = a.get("tags", [])
 	var tag_str := ", ".join(tags) if not tags.is_empty() else ""
 	_preview_meta.text = "%s\n%s" % [sub, tag_str] if (sub != "" and tag_str != "") else (sub + tag_str)
-	_preview_pool.text = "Im Pool: %d / %d" % [enabled_count, _arenas.size()]
+	_preview_pool.text = ArcadeI18n.t("PICKER_IN_POOL_FMT") % [enabled_count, _arenas.size()]
 	_toggle_btn.visible = true
-	_toggle_btn.text = "IM POOL: AN" if on else "IM POOL: AUS"
+	_toggle_btn.text = ArcadeI18n.t("PICKER_POOL_ON") if on else ArcadeI18n.t("PICKER_POOL_OFF")
 
 func _wire_focus() -> void:
 	ArcadeNav.wire_row_focus(_action_btns, true)

@@ -2,6 +2,7 @@ class_name ArcadePlayerCard
 extends PanelContainer
 
 const ArcadeIcons = preload("res://addons/arcade_ui/arcade_icons.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 ## Einheitliche Player-Slot-Karte für Couch-Multiplayer-Lobbies (Focus / Touch / Click, ohne Tastatur-Kürzel).
 
@@ -38,7 +39,7 @@ func _init(idx: int = 0, border_color: Color = Color(0.2, 0.45, 0.7, 0.8), with_
 	add_child(vbox)
 
 	title_label = Label.new()
-	title_label.text = "SPIELER %d" % (slot_index + 1)
+	title_label.text = ArcadeI18n.t("CARD_PLAYER_FMT") % (slot_index + 1)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title_label)
@@ -54,7 +55,7 @@ func _init(idx: int = 0, border_color: Color = Color(0.2, 0.45, 0.7, 0.8), with_
 
 	team_btn = Button.new()
 	team_btn.name = "SlotTeamBtn%d" % slot_index
-	team_btn.text = "TEAM"
+	team_btn.text = ArcadeI18n.t("CARD_TEAM")
 	team_btn.custom_minimum_size = Vector2(0, 38)
 	team_btn.focus_mode = Control.FOCUS_ALL
 	team_btn.visible = show_team_button
@@ -71,7 +72,7 @@ func _init(idx: int = 0, border_color: Color = Color(0.2, 0.45, 0.7, 0.8), with_
 
 	ctrl_btn = Button.new()
 	ctrl_btn.name = "SlotCtrlBtn%d" % slot_index
-	ctrl_btn.text = "STEUERUNG"
+	ctrl_btn.text = ArcadeI18n.t("CARD_CONTROLS")
 	ctrl_btn.custom_minimum_size = Vector2(0, 42)
 	ctrl_btn.focus_mode = Control.FOCUS_ALL
 	ctrl_btn.pressed.connect(func() -> void: control_cycled.emit(slot_index))

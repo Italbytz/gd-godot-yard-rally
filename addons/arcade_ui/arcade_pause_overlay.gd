@@ -3,6 +3,7 @@ extends Control
 
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
 
 ## Einheitliches Pause- & Audio-Overlay für Couch-Multiplayer-Spiele (Gamepad + Tastatur + Touch).
 
@@ -28,6 +29,7 @@ var _hint_lbl: Label
 var show_input_hints: bool = false
 var _title_lbl: Label
 var _accent_color: Color = Color(1.0, 0.78, 0.2)
+var _built: bool = false
 
 func _init() -> void:
 	name = "ArcadePauseOverlay"
@@ -36,6 +38,9 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func _ready() -> void:
+	if _built:
+		return
+	_built = true
 	theme = ArcadeTheme.build(_accent_color)
 	_build_ui()
 
@@ -86,31 +91,31 @@ func _build_ui() -> void:
 	card.add_child(vbox)
 
 	_title_lbl = Label.new()
-	_title_lbl.text = "PAUSE"
+	_title_lbl.text = ArcadeI18n.t("PAUSE_TITLE")
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_lbl.add_theme_font_size_override("font_size", 28)
 	_title_lbl.add_theme_color_override("font_color", _accent_color.lightened(0.1))
 	vbox.add_child(_title_lbl)
 
-	_master_slider = _make_slider_row(vbox, "Master", 1.0, func(v: float) -> void:
+	_master_slider = _make_slider_row(vbox, ArcadeI18n.t("SET_MASTER"), 1.0, func(v: float) -> void:
 		master_volume_changed.emit(v)
 	)
-	_music_slider = _make_slider_row(vbox, "Musik", 0.85, func(v: float) -> void:
+	_music_slider = _make_slider_row(vbox, ArcadeI18n.t("SET_MUSIC"), 0.85, func(v: float) -> void:
 		music_volume_changed.emit(v)
 		music_toggled.emit(v <= 0.001)
 	)
-	_sfx_slider = _make_slider_row(vbox, "SFX", 1.0, func(v: float) -> void:
+	_sfx_slider = _make_slider_row(vbox, ArcadeI18n.t("SET_SFX"), 1.0, func(v: float) -> void:
 		sfx_volume_changed.emit(v)
 		sfx_toggled.emit(v <= 0.001)
 	)
 
 	_resume_btn = Button.new()
-	_resume_btn.text = "Fortsetzen"
+	_resume_btn.text = ArcadeI18n.t("PAUSE_RESUME")
 	_resume_btn.pressed.connect(close)
 	vbox.add_child(_resume_btn)
 
 	_restart_btn = Button.new()
-	_restart_btn.text = "Neustart"
+	_restart_btn.text = ArcadeI18n.t("PAUSE_RESTART")
 	_restart_btn.pressed.connect(func() -> void:
 		close()
 		restarted.emit()
@@ -122,16 +127,16 @@ func _build_ui() -> void:
 	vbox.add_child(_custom_box)
 
 	_fs_btn = Button.new()
-	_fs_btn.text = "Vollbild: AN" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "Vollbild: AUS"
+	_fs_btn.text = ArcadeI18n.t("SET_FS_ON") if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else ArcadeI18n.t("SET_FS_OFF")
 	_fs_btn.pressed.connect(func() -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		_fs_btn.text = "Vollbild: AUS" if is_fs else "Vollbild: AN"
+		_fs_btn.text = ArcadeI18n.t("SET_FS_OFF") if is_fs else ArcadeI18n.t("SET_FS_ON")
 	)
 	vbox.add_child(_fs_btn)
 
 	_lobby_btn = Button.new()
-	_lobby_btn.text = "Zurück zur Lobby"
+	_lobby_btn.text = ArcadeI18n.t("PAUSE_LOBBY")
 	_lobby_btn.pressed.connect(func() -> void:
 		close()
 		returned_to_lobby.emit()
@@ -140,7 +145,7 @@ func _build_ui() -> void:
 
 	_hint_lbl = Label.new()
 	_hint_lbl.visible = show_input_hints
-	_hint_lbl.text = "[D-Pad / ↑↓] Wählen  |  [←→] Regler  |  [A] OK  |  [B/Esc] Weiter"
+	_hint_lbl.text = ArcadeI18n.t("PAUSE_HINT")
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_hint_lbl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
@@ -190,7 +195,8 @@ func open() -> void:
 	if _sfx_slider:
 		_sfx_slider.set_value_no_signal(ArcadeNav.get_bus_linear(&"SFX", _sfx_slider.value))
 	visible = true
-	get_tree().paused = true
+	if is_inside_tree():
+		get_tree().paused = true
 	for ch in get_children():
 		if ch is CenterContainer and ch.get_child_count() > 0:
 			ArcadeNav.pop_in(ch.get_child(0) as Control)
@@ -199,7 +205,8 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
-	get_tree().paused = false
+	if is_inside_tree():
+		get_tree().paused = false
 	resumed.emit()
 
 func toggle() -> void:
