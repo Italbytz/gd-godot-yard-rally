@@ -8,6 +8,8 @@ const TrackDefinition = preload("res://scripts/track_definition.gd")
 const OffroadHUD = preload("res://scripts/hud.gd")
 const OffroadSpeedShop = preload("res://scripts/speed_shop.gd")
 const OffroadSoundManager = preload("res://scripts/sound_manager.gd")
+const GhostManager = preload("res://scripts/ghost_manager.gd")
+const SplineTrackBuilder = preload("res://scripts/spline_track_builder.gd")
 
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeArenaPicker = preload("res://addons/arcade_ui/arcade_arena_picker.gd")
@@ -39,6 +41,18 @@ var grand_prix_races: int = 3 # 1 = Single Race, 3 = Mini GP, 6 = Full GP
 var current_gp_race: int = 1
 var total_laps: int = OffroadConfig.DEFAULT_TOTAL_LAPS
 var bot_difficulty_idx: int = 0 # 0 = Normal (1.0), 1 = Hard (1.12), 2 = Easy (0.88)
+var time_trial_mode: bool = false
+
+var _ghost_node: Node3D = null
+var _ghost_samples: Array = []
+var _ghost_best_time: float = -1.0
+var _ghost_lap_time: float = 0.0
+var _rec_lap_time: float = 0.0
+var _rec_sample_accum: float = 0.0
+var _rec_samples: Array = []
+var _preview_cache: Dictionary = {}
+var _lap_timer_panel: PanelContainer
+var _lap_timer_lbl: Label
 
 var track: StadiumTrack
 var hud: OffroadHUD
@@ -58,6 +72,7 @@ var ui_shell: ArcadeMenuShell
 var ui_slot_cards: Array[ArcadePlayerCard] = []
 var ui_arena_picker: ArcadeArenaPicker
 var ui_mode_btn: Button
+var ui_time_trial_btn: Button
 var ui_laps_btn: Button
 var ui_diff_btn: Button
 var ui_leaderboard_btn: Button
@@ -216,27 +231,7 @@ func _setup_couch_ui() -> void:
 
 	ui_arena_picker = ArcadeArenaPicker.new()
 	ui_arena_picker.min_enabled = 0
-	var arena_items: Array[Dictionary] = []
-	for i in range(TrackDefinition.get_arena_count()):
-		var d: Dictionary = TrackDefinition.get_arena_data(i)
-		var mode_str := str(d.get("mode", "offroad"))
-		var mode_tag := "Super Sprint" if mode_str == "sprint" else ("Badlands" if mode_str == "badlands" else ("Rally" if mode_str == "rally" else "Offroad"))
-		var tags: Array[String] = [mode_tag]
-		var g_str := "\n".join(d.get("grid", []))
-		if "R" in g_str or "r" in g_str:
-			tags.append("Sprünge")
-		if not (d.get("mud_cells", []) as Array).is_empty():
-			tags.append("Schlamm")
-		if tags.size() == 1:
-			tags.append("Klassik")
-		arena_items.append({
-			"id": str(i),
-			"title": str(d.get("name", "ARENA %d" % (i + 1))),
-			"subtitle": str(d.get("desc", "")),
-			"tags": tags,
-			"enabled": arena_pool.has(i),
-		})
-	ui_arena_picker.set_arenas(arena_items)
+	ui_arena_picker.set_arenas(_build_arena_items())
 	ui_arena_picker.set_extra_actions([
 		{"id": "order", "label": "REIHENFOLGE: ZUFÄLLIG" if random_arena_order else "REIHENFOLGE: DER REIHE NACH"},
 	])
@@ -269,6 +264,11 @@ func _setup_couch_ui() -> void:
 	ui_mode_btn.pressed.connect(_cycle_gp_mode)
 	match_box.add_child(ui_mode_btn)
 
+	ui_time_trial_btn = Button.new()
+	ui_time_trial_btn.custom_minimum_size = Vector2(420, 44)
+	ui_time_trial_btn.pressed.connect(_cycle_time_trial)
+	match_box.add_child(ui_time_trial_btn)
+
 	ui_laps_btn = Button.new()
 	ui_laps_btn.custom_minimum_size = Vector2(420, 44)
 	ui_laps_btn.pressed.connect(_cycle_laps)
@@ -278,7 +278,7 @@ func _setup_couch_ui() -> void:
 	ui_diff_btn.custom_minimum_size = Vector2(420, 44)
 	ui_diff_btn.pressed.connect(_cycle_difficulty)
 	match_box.add_child(ui_diff_btn)
-	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_mode_btn, ui_laps_btn, ui_diff_btn])
+	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_mode_btn, ui_time_trial_btn, ui_laps_btn, ui_diff_btn])
 
 	# --- EXTRA PAGE (LEADERBOARD) ---
 	var extra_box := ui_shell.extra_box
@@ -347,6 +347,28 @@ func _setup_couch_ui() -> void:
 	ui_canvas.add_child(ui_touch_overlay)
 	ui_touch_overlay.set_gameplay_active(false)
 
+	_lap_timer_panel = PanelContainer.new()
+	_lap_timer_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_lap_timer_panel.offset_top = -54
+	_lap_timer_panel.offset_bottom = -14
+	_lap_timer_panel.offset_left = 420
+	_lap_timer_panel.offset_right = -420
+	_lap_timer_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lap_timer_panel.visible = false
+	var lsb := StyleBoxFlat.new()
+	lsb.bg_color = Color(0.06, 0.08, 0.14, 0.88)
+	lsb.border_color = Color(0.25, 0.88, 1.0, 0.8)
+	lsb.set_border_width_all(2)
+	lsb.set_corner_radius_all(10)
+	_lap_timer_panel.add_theme_stylebox_override("panel", lsb)
+	_lap_timer_lbl = Label.new()
+	_lap_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lap_timer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lap_timer_lbl.add_theme_font_size_override("font_size", 18)
+	_lap_timer_lbl.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+	_lap_timer_panel.add_child(_lap_timer_lbl)
+	ui_canvas.add_child(_lap_timer_panel)
+
 	_update_arena_ui()
 	_update_match_ui()
 	_refresh_leaderboard_text()
@@ -399,6 +421,11 @@ func _cycle_laps() -> void:
 	_update_match_ui()
 	_update_menu_summary()
 
+func _cycle_time_trial() -> void:
+	time_trial_mode = not time_trial_mode
+	_update_match_ui()
+	_update_menu_summary()
+
 func _cycle_difficulty() -> void:
 	bot_difficulty_idx = (bot_difficulty_idx + 1) % 3
 	var mults := [1.0, 1.12, 0.88]
@@ -414,11 +441,56 @@ func _update_match_ui() -> void:
 	if ui_mode_btn:
 		var mtext := "SINGLE RACE" if grand_prix_races == 1 else "GRAND PRIX (%d RACES)" % grand_prix_races
 		ui_mode_btn.text = "MODE: %s" % mtext
+	if ui_time_trial_btn:
+		ui_time_trial_btn.text = "SPIELART: %s" % ("TIME TRIAL (GHOST)" if time_trial_mode else "RENNEN (KI)")
 	if ui_laps_btn:
 		ui_laps_btn.text = "LAPS PER RACE: %d" % total_laps
 	if ui_diff_btn:
 		var dnames := ["NORMAL", "HARD", "EASY"]
 		ui_diff_btn.text = "AI DIFFICULTY: %s" % dnames[bot_difficulty_idx]
+
+func _build_arena_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for i in range(TrackDefinition.get_arena_count()):
+		var d: Dictionary = TrackDefinition.get_arena_data(i)
+		var mode_str := str(d.get("mode", "offroad"))
+		var mode_tag := "Super Sprint" if mode_str == "sprint" else ("Badlands" if mode_str == "badlands" else ("Rally" if mode_str == "rally" else "Offroad"))
+		var tags: Array[String] = [mode_tag]
+		var g_str := "\n".join(d.get("grid", []))
+		if "R" in g_str or "r" in g_str:
+			tags.append("Sprünge")
+		if not (d.get("mud_cells", []) as Array).is_empty():
+			tags.append("Schlamm")
+		if tags.size() == 1:
+			tags.append("Klassik")
+		var tname := str(d.get("name", "ARENA %d" % (i + 1)))
+		var best_t := float(GhostManager.load_best_lap(tname).get("best_time", -1.0))
+		var sub := "Bestzeit: %s\n%s" % [GhostManager.format_time(best_t), str(d.get("desc", ""))]
+		var preview := _get_track_preview(i, d)
+		items.append({
+			"id": str(i),
+			"title": tname,
+			"subtitle": sub,
+			"tags": tags,
+			"preview": preview,
+			"enabled": arena_pool.has(i),
+		})
+	return items
+
+func _get_track_preview(idx: int, d: Dictionary) -> Texture2D:
+	if _preview_cache.has(idx):
+		return _preview_cache[idx]
+	var img: Image = d.get("landmap_image")
+	if img == null:
+		img = SplineTrackBuilder.build_grid_landmap(d)
+	else:
+		img = img.duplicate() as Image
+	if img:
+		img.resize(160, 94, Image.INTERPOLATE_BILINEAR)
+		var tex := ImageTexture.create_from_image(img)
+		_preview_cache[idx] = tex
+		return tex
+	return null
 
 func _update_menu_summary() -> void:
 	if not ui_shell:
@@ -452,6 +524,9 @@ func _refresh_leaderboard_text() -> void:
 
 func _enter_lobby() -> void:
 	current_phase = GamePhase.LOBBY
+	_clear_ghost()
+	if _lap_timer_panel:
+		_lap_timer_panel.visible = false
 	if speed_shop and is_instance_valid(speed_shop):
 		speed_shop.queue_free()
 	if sound_manager:
@@ -472,16 +547,59 @@ func _enter_lobby() -> void:
 
 func _on_start_requested() -> void:
 	var active := _get_active_trucks()
-	if active.size() < 2:
+	var min_req := 1 if time_trial_mode else 2
+	if active.size() < min_req:
 		return
 	_start_series()
 
 func _get_active_trucks() -> Array[OffroadTruck]:
 	var res: Array[OffroadTruck] = []
 	for t in trucks:
-		if t.control_type != OffroadTruck.ControlType.OFF:
-			res.append(t)
+		if t.control_type == OffroadTruck.ControlType.OFF:
+			continue
+		if time_trial_mode and t.is_ai:
+			continue
+		res.append(t)
 	return res
+
+func _get_primary_human_truck() -> OffroadTruck:
+	for t in trucks:
+		if t.control_type != OffroadTruck.ControlType.OFF and not t.is_ai:
+			return t
+	return null
+
+func _clear_ghost() -> void:
+	if _ghost_node and is_instance_valid(_ghost_node):
+		_ghost_node.queue_free()
+	_ghost_node = null
+
+func _spawn_ghost_vehicle() -> void:
+	_clear_ghost()
+	if not time_trial_mode or _ghost_samples.size() < 2:
+		return
+	_ghost_node = Node3D.new()
+	_ghost_node.name = "BestLapGhost"
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.25, 0.92, 1.0, 0.42)
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.emission_enabled = true
+	gmat.emission = Color(0.20, 0.85, 1.0)
+	gmat.emission_energy_multiplier = 0.85
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.25, 0.55, 2.25)
+	body.mesh = bm
+	body.position.y = 0.45
+	body.material_override = gmat
+	_ghost_node.add_child(body)
+	var roof := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(1.0, 0.32, 1.0)
+	roof.mesh = rm
+	roof.position = Vector3(0.0, 0.88, -0.05)
+	roof.material_override = gmat
+	_ghost_node.add_child(roof)
+	add_child(_ghost_node)
 
 func _start_series() -> void:
 	current_gp_race = 1
@@ -507,6 +625,11 @@ func _start_race() -> void:
 
 	for i in range(trucks.size()):
 		var t = trucks[i]
+		t.set_control_type(t.control_type)
+		if time_trial_mode and t.is_ai:
+			t.visible = false
+			t.collision_layer = 0
+			t.collision_mask = 0
 		if i < track.spawn_positions.size():
 			t.global_position = track.spawn_positions[i]
 		t.heading_angle = track.start_yaw
@@ -520,6 +643,19 @@ func _start_race() -> void:
 		t.finish_rank = 0
 		t.ai_waypoint_index = 0
 		t.is_race_frozen = true
+
+	var gdata := GhostManager.load_best_lap(track.arena_name)
+	_ghost_best_time = float(gdata.get("best_time", -1.0))
+	_ghost_samples = gdata.get("samples", [])
+	_ghost_lap_time = 0.0
+	_rec_lap_time = 0.0
+	_rec_sample_accum = 0.0
+	_rec_samples.clear()
+	_spawn_ghost_vehicle()
+	if _lap_timer_panel:
+		_lap_timer_panel.visible = time_trial_mode
+		if _lap_timer_lbl:
+			_lap_timer_lbl.text = "RUNDE 00:00.00  |  BEST %s" % GhostManager.format_time(_ghost_best_time)
 
 	if ui_touch_overlay:
 		ui_touch_overlay.set_gameplay_active(true)
@@ -541,11 +677,38 @@ func _process(delta: float) -> void:
 		if warmup_timer <= 0.0:
 			current_phase = GamePhase.RACING
 			for t in trucks:
-				t.is_race_frozen = false
+				if not (time_trial_mode and t.is_ai):
+					t.is_race_frozen = false
 			if hud:
 				hud.show_banner("🏁 GO! 🏁", 1.2, Color(0.2, 0.95, 0.35))
 			if sound_manager:
 				sound_manager.play_tone(660.0, 0.18)
+
+	if current_phase == GamePhase.RACING:
+		_rec_lap_time += delta
+		_rec_sample_accum += delta
+		var primary := _get_primary_human_truck()
+		if primary and _rec_sample_accum >= 0.05:
+			_rec_sample_accum -= 0.05
+			var gh := track.get_ground_height(primary.global_position) if track else 0.0
+			_rec_samples.append([
+				snappedf(_rec_lap_time, 0.001),
+				snappedf(primary.global_position.x, 0.01),
+				snappedf(primary.global_position.z, 0.01),
+				snappedf(gh + primary.z_height, 0.01),
+				snappedf(primary.heading_angle, 0.001),
+				snappedf(primary.visual_pivot.rotation.x if primary.visual_pivot else 0.0, 0.001)
+			])
+		if _ghost_node and is_instance_valid(_ghost_node) and _ghost_samples.size() >= 2:
+			_ghost_lap_time += delta
+			if _ghost_best_time > 0.0 and _ghost_lap_time >= _ghost_best_time:
+				_ghost_lap_time = fmod(_ghost_lap_time, _ghost_best_time)
+			var gs := GhostManager.sample_at(_ghost_samples, _ghost_lap_time)
+			if not gs.is_empty():
+				_ghost_node.position = Vector3(float(gs["x"]), float(gs["y"]), float(gs["z"]))
+				_ghost_node.rotation = Vector3(float(gs["pitch"]), float(gs["yaw"]), 0.0)
+		if _lap_timer_panel and _lap_timer_panel.visible and _lap_timer_lbl:
+			_lap_timer_lbl.text = "RUNDE %s  |  BEST %s" % [GhostManager.format_time(_rec_lap_time), GhostManager.format_time(_ghost_best_time)]
 
 	if hud and trucks.size() > 0:
 		hud.update_trucks_info(trucks, total_laps)
@@ -572,6 +735,19 @@ func _on_truck_bump(force: float, _pos: Vector3) -> void:
 		sound_manager.play_impact(force)
 
 func _on_truck_lap_completed(truck: OffroadTruck, lap: int) -> void:
+	if not truck.is_ai and truck == _get_primary_human_truck():
+		if _rec_lap_time > 1.0 and (_ghost_best_time <= 0.0 or _rec_lap_time < _ghost_best_time):
+			_ghost_best_time = _rec_lap_time
+			_ghost_samples = _rec_samples.duplicate(true)
+			GhostManager.save_best_lap(track.arena_name, _ghost_best_time, _ghost_samples)
+			if ui_arena_picker:
+				ui_arena_picker.set_arenas(_build_arena_items())
+			if hud:
+				hud.show_banner("⏱ NEUE BESTZEIT: %s" % GhostManager.format_time(_ghost_best_time), 2.0, Color(0.25, 0.95, 1.0))
+		_rec_lap_time = 0.0
+		_rec_sample_accum = 0.0
+		_rec_samples.clear()
+		_ghost_lap_time = 0.0
 	if lap == total_laps and not truck.is_ai and hud:
 		hud.show_banner("🏳 FINAL LAP! 🏳", 1.8, Color.WHITE)
 
