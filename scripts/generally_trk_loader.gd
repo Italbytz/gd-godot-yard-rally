@@ -149,6 +149,9 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 	grass_votes.resize(surf_grid_w * surf_grid_h)
 	snow_votes.resize(surf_grid_w * surf_grid_h)
 	ice_votes.resize(surf_grid_w * surf_grid_h)
+	var surface_map := PackedByteArray()
+	surface_map.resize(128 * 128)
+	surface_map.fill(OffroadConfig.SurfaceType.DIRT)
 
 	var pixel_idx := 0
 	var total_pixels := LANDMAP_SIZE * LANDMAP_SIZE
@@ -183,6 +186,10 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 			var py_raw := pixel_idx / LANDMAP_SIZE
 			var py := (LANDMAP_SIZE - 1) - py_raw
 			landmap.set_pixel(px, py, col)
+			var sx := mini(127, (px * 128) / LANDMAP_SIZE)
+			var sy := mini(127, (py * 128) / LANDMAP_SIZE)
+			var surf_byte := OffroadConfig.SurfaceType.GRASS if (col_idx in [2, 13]) else stype
+			surface_map[sy * 128 + sx] = surf_byte
 			var cx := mini(63, (px * 64) / LANDMAP_SIZE)
 			var cy := mini(63, (py * 64) / LANDMAP_SIZE)
 			if is_road_col:
@@ -461,6 +468,7 @@ static func parse_trk_bytes(bytes: PackedByteArray, track_name: String = "GENERA
 		"waypoints_world": waypoints_world,
 		"checkpoints_world": checkpoints_world,
 		"landmap_image": landmap,
+		"surface_map": surface_map,
 		"heightmap_m": heightmap_m,
 		"water_y": water_y,
 		"mud_cells": mud_cells,

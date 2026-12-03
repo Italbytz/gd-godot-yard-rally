@@ -40,6 +40,7 @@ var _mark_texture: ImageTexture
 var _marks_dirty: bool = false
 var _mark_upload_timer: float = 0.0
 var _heightmap_m: PackedFloat32Array = PackedFloat32Array()
+var _surface_map: PackedByteArray = PackedByteArray()
 var _water_y: float = -99.0
 const MARK_TEX_SCALE: int = 24
 
@@ -71,6 +72,7 @@ func _build_from_definition(type: int) -> void:
 	var data: Dictionary = TrackDefinition.get_arena_data(type)
 	_apply_arena_metadata(data)
 	_heightmap_m = data.get("heightmap_m", PackedFloat32Array())
+	_surface_map = data.get("surface_map", PackedByteArray())
 	_water_y = float(data.get("water_y", -99.0))
 
 	var rows: Array = data["grid"]
@@ -615,6 +617,8 @@ func _add_ramp_trigger(world_pos: Vector3, is_east_west: bool = true) -> void:
 	add_child(ramp_vis)
 
 func _build_surface_zones(data: Dictionary) -> void:
+	if _surface_map.size() == 16384:
+		return
 	var show_vis := false
 	var mud_col := Color(0.08, 0.08, 0.10, 0.90) if arena_mode == "badlands" else Color(0.28, 0.18, 0.10, 0.88)
 	var water_col := Color(0.25, 0.88, 0.22, 0.78) if arena_mode == "badlands" else Color(0.18, 0.55, 0.85, 0.72)
@@ -1304,6 +1308,17 @@ func is_water_at(world_pos: Vector3) -> bool:
 	if _water_y <= -50.0 or _heightmap_m.size() != 4096:
 		return false
 	return get_ground_height(world_pos) <= _water_y + 0.08
+
+func get_surface_at(world_pos: Vector3) -> int:
+	if _surface_map.size() != 16384:
+		return -1
+	var total_w := float(grid_width) * OffroadConfig.TILE_SIZE
+	var total_h := float(grid_height) * OffroadConfig.TILE_SIZE
+	if total_w <= 0.0 or total_h <= 0.0:
+		return -1
+	var sx := clampi(int((world_pos.x / total_w) * 128.0), 0, 127)
+	var sy := clampi(int((world_pos.z / total_h) * 128.0), 0, 127)
+	return int(_surface_map[sy * 128 + sx])
 
 func get_ground_slope(world_pos: Vector3, heading: float) -> float:
 	if _heightmap_m.size() != 4096:

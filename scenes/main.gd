@@ -705,7 +705,12 @@ func _process(delta: float) -> void:
 				_ghost_lap_time = fmod(_ghost_lap_time, _ghost_best_time)
 			var gs := GhostManager.sample_at(_ghost_samples, _ghost_lap_time)
 			if not gs.is_empty():
-				_ghost_node.position = Vector3(float(gs["x"]), float(gs["y"]), float(gs["z"]))
+				var gx := float(gs["x"])
+				var gz := float(gs["z"])
+				var gy := float(gs["y"])
+				if track != null and track.has_method("get_ground_height"):
+					gy = maxf(gy, track.get_ground_height(Vector3(gx, 0.0, gz)) + 0.08)
+				_ghost_node.position = Vector3(gx, gy, gz)
 				_ghost_node.rotation = Vector3(float(gs["pitch"]), float(gs["yaw"]), 0.0)
 		if _lap_timer_panel and _lap_timer_panel.visible and _lap_timer_lbl:
 			_lap_timer_lbl.text = "RUNDE %s  |  BEST %s" % [GhostManager.format_time(_rec_lap_time), GhostManager.format_time(_ghost_best_time)]

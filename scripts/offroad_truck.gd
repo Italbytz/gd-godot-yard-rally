@@ -287,6 +287,10 @@ func _physics_process(delta: float) -> void:
 	_in_water = false
 	if z_height <= 0.05:
 		var effective_surface := current_surface
+		if track_ref != null and track_ref.has_method("get_surface_at"):
+			var surf_override: int = track_ref.get_surface_at(global_position)
+			if surf_override >= 0:
+				effective_surface = surf_override as OffroadConfig.SurfaceType
 		if track_ref != null and track_ref.has_method("is_water_at") and track_ref.is_water_at(global_position):
 			effective_surface = OffroadConfig.SurfaceType.WATER
 		_in_water = (effective_surface == OffroadConfig.SurfaceType.WATER)
@@ -339,11 +343,16 @@ func _physics_process(delta: float) -> void:
 			m_steer = 1.05
 			m_grip = 0.94
 
+	var speed_ratio := clampf(absf(current_speed) / maxf(1.0, get_effective_max_speed()), 0.0, 1.0)
+	var hs_factor := clampf((speed_ratio - 0.65) / 0.35, 0.0, 1.0)
+	var hs_steer := lerpf(1.0, 0.78, hs_factor)
+	var hs_grip := lerpf(1.0, 0.80, hs_factor)
+
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:
 		var turn_factor := clampf(absf(current_speed) / 8.0, 0.35, 1.0)
 		var dir_sign := 1.0 if current_speed >= 0.0 else -1.0
-		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * m_steer * turn_factor * dir_sign * delta
+		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * m_steer * hs_steer * turn_factor * dir_sign * delta
 		# LiteRally-inspiriertes Straighten-Assist: fängt den Truck nach einem Drift sanft ab
 		if absf(steer) < 0.05 and z_height <= 0.05 and current_surface != OffroadConfig.SurfaceType.OIL and current_speed > 2.5 and drift_velocity.length() > 3.0:
 			var vel_angle := atan2(drift_velocity.x, drift_velocity.y)
@@ -380,7 +389,7 @@ func _physics_process(delta: float) -> void:
 			current_speed = minf(max_spd * 1.15, current_speed - slope * 10.0 * delta)
 
 	var target_vel := forward_2d * current_speed
-	var grip := get_effective_grip() * surface_grip_mult * m_grip
+	var grip := get_effective_grip() * surface_grip_mult * m_grip * hs_grip
 	if z_height > 0.05:
 		grip = 0.15
 	drift_velocity = drift_velocity.lerp(target_vel, clampf(grip * 10.0 * delta, 0.0, 1.0))
@@ -516,7 +525,15 @@ func _process_ai(delta: float) -> Vector3:
 	var cross_val := forward_2d.x * desired_dir.y - forward_2d.y * desired_dir.x
 	var dot_val := forward_2d.dot(desired_dir)
 	var steer := clampf(cross_val * 2.4, -1.0, 1.0)
-	var throttle := 1.0 if dot_val > 0.1 else 0.45
+	var throttle := 1.0
+	if dot_val < 0.0:
+		throttle = -0.35
+	elif dot_val < 0.72:
+		throttle = 0.40
+	elif seg_dir.length_squared() > 0.01 and my_pos_2d.distance_to(Vector2(wp_base.x, wp_base.z)) < 13.0:
+		var next_dot := desired_dir.dot(seg_dir.normalized())
+		if next_dot < 0.70:
+			throttle = 0.45
 	var wants_nitro := 0.0
 	if weapons_enabled:
 		if ammo_remaining > 0 and weapon_cooldown <= 0.0:
