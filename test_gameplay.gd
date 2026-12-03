@@ -202,7 +202,7 @@ func _test_main_orchestration() -> bool:
 	game.ui_arena_picker.set_filter("Super Sprint")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() >= 4)
 	game.ui_arena_picker.set_filter("Offroad")
-	assert(game.ui_arena_picker.get_filtered_arenas().size() == 6)
+	assert(game.ui_arena_picker.get_filtered_arenas().size() == 7)
 	game.ui_arena_picker.set_filter("Rally")
 	assert(game.ui_arena_picker.get_filtered_arenas().size() >= 1)
 	game.ui_arena_picker.set_filter("Badlands")

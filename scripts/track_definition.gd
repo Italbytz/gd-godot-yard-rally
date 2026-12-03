@@ -31,7 +31,8 @@ enum ArenaType {
 	SPLINE_ALPINE_RALLY,
 	SPLINE_GP_HAIRPINS,
 	SPLINE_SNOW_RALLY,
-	SPLINE_DESERT_CANYON
+	SPLINE_DESERT_CANYON,
+	KINGSTON_YARD
 }
 
 const GenerallyTrkLoader = preload("res://scripts/generally_trk_loader.gd")
@@ -492,6 +493,37 @@ static func get_arena_data(arena_type: int) -> Dictionary:
 				d["id"] = ArenaType.SPLINE_DESERT_CANYON
 				_spline_cache[ArenaType.SPLINE_DESERT_CANYON] = d
 			return _spline_cache[ArenaType.SPLINE_DESERT_CANYON]
+		ArenaType.KINGSTON_YARD:
+			return {
+				"id": ArenaType.KINGSTON_YARD,
+				"name": "KINGSTON YARD",
+				"desc": "Tropischer Hinterhof-Schotterkurs mit Sprungschanze, Reggae-Schlammkurve und Wasserfurt.",
+				"grid": [
+					"...........",
+					".1-R--2....",
+					".|....|....",
+					".|....4--2.",
+					".4---F---3.",
+					"..........."
+				],
+				"start_cell": Vector2i(5, 4),
+				"start_yaw": PI * 0.5,
+				"waypoints_grid": [
+					Vector2(6.8, 4.0), Vector2(9.0, 4.0),
+					Vector2(9.0, 3.0), Vector2(6.0, 3.0),
+					Vector2(6.0, 1.0), Vector2(3.5, 1.0), Vector2(1.0, 1.0),
+					Vector2(1.0, 2.5), Vector2(1.0, 4.0), Vector2(3.0, 4.0)
+				],
+				"checkpoints_grid": [
+					{"cell": Vector2(5.2, 4.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(7.5, 3.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(3.5, 1.0), "size": Vector3(2.0, 4.0, 9.0)},
+					{"cell": Vector2(1.0, 2.5), "size": Vector3(9.0, 4.0, 2.0)}
+				],
+				"mud_cells": [Vector2(8.8, 3.3)],
+				"water_cells": [Vector2(1.2, 1.6)],
+				"pickup_cells": [Vector2(7.5, 4.0), Vector2(6.0, 2.0), Vector2(2.5, 1.0), Vector2(1.0, 3.2)]
+			}
 		_:
 			# OVAL_CLASSIC
 			return {
