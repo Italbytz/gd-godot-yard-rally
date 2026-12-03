@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI Asset Pipeline for gd-godot-couch-rally:
+CLI Asset Pipeline for gd-godot-yard-rally:
   Race & UI SFX via NumPy DSP + SoX + FFmpeg:
     - sfx_checkpoint.ogg
     - sfx_miss.ogg
@@ -84,6 +84,6 @@ def generate_sfx() -> None:
 
 
 if __name__ == "__main__":
-    print("Building Couch Rally SFX assets...")
+    print("Building Yard Rally SFX assets...")
     generate_sfx()
     print("Done.")

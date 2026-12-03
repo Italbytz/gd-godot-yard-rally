@@ -6,8 +6,8 @@ config_version=5
 
 [application]
 
-config/name="Couch Rally"
-config/description="Couch Rally — 4-Player Single-Screen Top-Down Arcade Racing in Godot 4: Offroad, Asphalt Sprint, Wasteland Combat & GeneRally Track Import"
+config/name="Yard Rally"
+config/description="Yard Rally — 4-Player Single-Screen Top-Down Arcade Racing in Godot 4: Offroad, Asphalt Sprint, Wasteland Combat & GeneRally Track Import"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 

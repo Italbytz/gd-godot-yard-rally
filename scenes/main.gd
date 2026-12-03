@@ -199,7 +199,7 @@ func _setup_couch_ui() -> void:
 
 	couch_lb = ArcadeRankings.new("super_offroad")
 
-	ui_shell = ArcadeMenuShell.new("COUCH RALLY")
+	ui_shell = ArcadeMenuShell.new("YARD RALLY")
 	if ui_shell.audio:
 		ui_shell.audio.stop_lobby_music()
 		ui_shell.audio.music_enabled = false

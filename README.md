@@ -1,4 +1,4 @@
-# Couch Rally — 4-Player Top-Down Arcade Racing in Godot 4
+# Yard Rally — 4-Player Top-Down Arcade Racing in Godot 4
 
 Die Arcade-Ansichten zeigen einzelne Serienergebnisse und eine ewige Rangliste nach Siegen mit Serienpunkten und Rennen. Beide beginnen neu; alte Daten bleiben erhalten.
 
@@ -11,7 +11,7 @@ Die Arcade-Ansichten zeigen einzelne Serienergebnisse und eine ewige Rangliste n
 
 ## 🏁 Über das Projekt
 
-**Couch Rally** ist ein spielbares 4-Spieler-Single-Screen-Top-Down-Rennspiel in Godot 4 (Offroad-Arenen mit Sprüngen/Schlamm, Asphalt-Sprint-Kurse, Badlands-Waffen-Arenen sowie GeneRally-`.trk`-Import). Es demonstriert, wie die spezifischen Stärken des Single-Screen-Rennspiels in einer modernen 3D-Engine umgesetzt werden:
+**Yard Rally** ist ein spielbares 4-Spieler-Single-Screen-Top-Down-Rennspiel in Godot 4 (Offroad-Arenen mit Sprüngen/Schlamm, Asphalt-Sprint-Kurse, Badlands-Waffen-Arenen sowie GeneRally-`.trk`-Import). Es demonstriert, wie die spezifischen Stärken des Single-Screen-Rennspiels in einer modernen 3D-Engine umgesetzt werden:
 
 1. **Single-Screen Stadium Dirt Track (Zero Camera Friction):**
    - Das gesamte Stadionrennen findet auf einem einzigen 1280×720 Viewport statt.
@@ -50,7 +50,7 @@ Das Spiel unterstützt bis zu 4 gleichzeitige Fahrer:
 ## 🏗️ Architektur & Projektstruktur
 
 ```
-gd-godot-couch-rally/
+gd-godot-yard-rally/
 ├── project.godot            # Engine-Konfiguration & InputMap
 ├── scenes/
 │   ├── main.tscn            # Hauptszene

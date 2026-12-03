@@ -43,15 +43,15 @@ jobs:
 
       - name: Export Windows Desktop
         run: |
-          godot --headless --export-release "Windows Desktop" builds/windows/CouchRally.exe || test -f builds/windows/CouchRally.exe
+          godot --headless --export-release "Windows Desktop" builds/windows/YardRally.exe || test -f builds/windows/YardRally.exe
 
       - name: Export Linux
         run: |
-          godot --headless --export-release "Linux" builds/linux/CouchRally.x86_64 || test -f builds/linux/CouchRally.x86_64
+          godot --headless --export-release "Linux" builds/linux/YardRally.x86_64 || test -f builds/linux/YardRally.x86_64
 
       - name: Export macOS
         run: |
-          godot --headless --export-release "macOS" builds/macos/CouchRally.zip || test -f builds/macos/CouchRally.zip
+          godot --headless --export-release "macOS" builds/macos/YardRally.zip || test -f builds/macos/YardRally.zip
 
       - name: Export Web (HTML5)
         run: |
@@ -59,44 +59,44 @@ jobs:
 
       - name: Package ZIP Archives
         run: |
-          cd builds/windows && zip -r ../../CouchRally-Windows.zip CouchRally.exe && cd ../..
-          cd builds/linux && zip -r ../../CouchRally-Linux.zip CouchRally.x86_64 && cd ../..
-          cp builds/macos/CouchRally.zip CouchRally-macOS.zip
-          cd builds/web && zip -r ../../CouchRally-Web.zip . && cd ../..
+          cd builds/windows && zip -r ../../YardRally-Windows.zip YardRally.exe && cd ../..
+          cd builds/linux && zip -r ../../YardRally-Linux.zip YardRally.x86_64 && cd ../..
+          cp builds/macos/YardRally.zip YardRally-macOS.zip
+          cd builds/web && zip -r ../../YardRally-Web.zip . && cd ../..
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CouchRally-Windows
-          path: CouchRally-Windows.zip
+          name: YardRally-Windows
+          path: YardRally-Windows.zip
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CouchRally-Linux
-          path: CouchRally-Linux.zip
+          name: YardRally-Linux
+          path: YardRally-Linux.zip
 
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CouchRally-macOS
-          path: CouchRally-macOS.zip
+          name: YardRally-macOS
+          path: YardRally-macOS.zip
 
       - name: Upload Web Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CouchRally-Web
-          path: CouchRally-Web.zip
+          name: YardRally-Web
+          path: YardRally-Web.zip
 
       - name: Create GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            CouchRally-Windows.zip
-            CouchRally-Linux.zip
-            CouchRally-macOS.zip
-            CouchRally-Web.zip
+            YardRally-Windows.zip
+            YardRally-Linux.zip
+            YardRally-macOS.zip
+            YardRally-Web.zip
           generate_release_notes: true
           draft: false
           prerelease: true
