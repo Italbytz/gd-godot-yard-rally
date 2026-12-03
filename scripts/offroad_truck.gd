@@ -327,32 +327,36 @@ func _physics_process(delta: float) -> void:
 	var m_accel := 1.0
 	var m_steer := 1.0
 	var m_grip := 1.0
+	var m_hs_grip_min := 0.80
 	match vehicle_mode:
 		"rally":
 			m_speed = 1.04
 			m_accel = 1.08
 			m_steer = 1.12
 			m_grip = 0.88
+			m_hs_grip_min = 0.76
 		"sprint":
 			m_speed = 1.08
 			m_accel = 1.12
 			m_steer = 1.18
 			m_grip = 1.15
+			m_hs_grip_min = 0.88
 		"badlands":
 			m_accel = 1.05
 			m_steer = 1.05
 			m_grip = 0.94
 
-	var speed_ratio := clampf(absf(current_speed) / maxf(1.0, get_effective_max_speed()), 0.0, 1.0)
-	var hs_factor := clampf((speed_ratio - 0.65) / 0.35, 0.0, 1.0)
-	var hs_steer := lerpf(1.0, 0.78, hs_factor)
-	var hs_grip := lerpf(1.0, 0.80, hs_factor)
+	var speed_ratio := clampf(absf(current_speed) / maxf(1.0, get_effective_max_speed() * m_speed), 0.0, 1.0)
+	var hs_factor := clampf((speed_ratio - 0.60) / 0.40, 0.0, 1.0)
+	var hs_steer := lerpf(1.0, 0.76, hs_factor)
+	var hs_grip := lerpf(1.0, m_hs_grip_min, hs_factor)
+	var trail_brake_mult := 1.12 if (current_speed > 4.0 and throttle < 0.0) else (1.05 if (current_speed > 4.0 and throttle <= 0.05) else 1.0)
 
 	# Lenkung (heading_angle: 0 = +Z, +PI/2 = +X)
 	if absf(current_speed) > 0.8:
 		var turn_factor := clampf(absf(current_speed) / 8.0, 0.35, 1.0)
 		var dir_sign := 1.0 if current_speed >= 0.0 else -1.0
-		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * m_steer * hs_steer * turn_factor * dir_sign * delta
+		heading_angle -= steer * OffroadConfig.BASE_STEER_SPEED * m_steer * hs_steer * trail_brake_mult * turn_factor * dir_sign * delta
 		# LiteRally-inspiriertes Straighten-Assist: fängt den Truck nach einem Drift sanft ab
 		if absf(steer) < 0.05 and z_height <= 0.05 and current_surface != OffroadConfig.SurfaceType.OIL and current_speed > 2.5 and drift_velocity.length() > 3.0:
 			var vel_angle := atan2(drift_velocity.x, drift_velocity.y)
