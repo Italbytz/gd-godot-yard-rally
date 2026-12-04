@@ -18,6 +18,7 @@ const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.
 const ArcadeTouchOverlay = preload("res://addons/arcade_ui/arcade_touch_overlay.gd")
 const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
 const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
+const ArcadeSplashOverlay = preload("res://addons/arcade_ui/arcade_splash_overlay.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeMatchOverOverlay = preload("res://addons/arcade_ui/arcade_match_over_overlay.gd")
 const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
@@ -85,6 +86,7 @@ var couch_lb: ArcadeRankings
 var rankings_eternal := false
 
 func _ready() -> void:
+	add_child(ArcadeSplashOverlay.new())
 	TrackDefinition.reload_custom_tracks()
 	_setup_environment()
 	sound_manager = OffroadSoundManager.new()
