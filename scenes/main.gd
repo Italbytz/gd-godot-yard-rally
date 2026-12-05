@@ -14,6 +14,7 @@ const SplineTrackBuilder = preload("res://scripts/spline_track_builder.gd")
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeArenaPicker = preload("res://addons/arcade_ui/arcade_arena_picker.gd")
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
+const ArcadeThemes = preload("res://addons/arcade_ui/arcade_themes.gd")
 const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.gd")
 const ArcadeTouchOverlay = preload("res://addons/arcade_ui/arcade_touch_overlay.gd")
 const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
@@ -37,6 +38,9 @@ enum GamePhase {
 var current_phase: GamePhase = GamePhase.LOBBY
 var warmup_timer: float = 0.0
 var selected_arena_idx: int = 0
+var selected_theme_idx: int = 0
+var _world_env: Environment
+var _sun_light: DirectionalLight3D
 var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 var random_arena_order: bool = true
 var _arena_rng := RandomNumberGenerator.new()
@@ -112,12 +116,14 @@ func _setup_environment() -> void:
 	var env_res = load("res://scenes/main-environment.tres") as Environment
 	if env_res:
 		env_node.environment = env_res
+		_world_env = env_res
 	add_child(env_node)
 
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
 	sun.shadow_enabled = true
 	sun.light_energy = 1.1
+	_sun_light = sun
 	add_child(sun)
 
 	camera = Camera3D.new()
@@ -260,6 +266,8 @@ func _setup_couch_ui() -> void:
 			_update_menu_summary()
 	)
 	arena_box.add_child(ui_arena_picker)
+	var t_ids := ArcadeThemes.all_ids()
+	ui_arena_picker.set_extra_actions([{"id": "theme", "label": "THEME: %s" % ArcadeThemes.display_name(t_ids[selected_theme_idx]).to_upper(), "callback": Callable(self, "_cycle_yard_theme")}])
 	ui_shell.wire_arena_picker(ui_arena_picker, ArcadeMenuShell.Page.ARENA)
 
 	# --- MATCH PAGE ---
@@ -925,3 +933,16 @@ func _show_match_over() -> void:
 		var champ := tournament.champion() if (tournament and tournament.champion() != "") else winner.player_name
 		var sub := tournament.progress_label() if tournament else "\n".join(lines)
 		ui_match_over_overlay.open("🏆 %s WINS! 🏆" % champ, sub, "▶ REMATCH", standings)
+
+
+func _cycle_yard_theme() -> void:
+	var ids := ArcadeThemes.all_ids()
+	selected_theme_idx = (selected_theme_idx + 1) % ids.size()
+	var tid := ids[selected_theme_idx]
+	_apply_yard_theme(tid)
+
+
+func _apply_yard_theme(theme_id: String) -> void:
+	ArcadeThemes.apply_to_environment(_world_env, _sun_light, theme_id)
+	if ui_arena_picker:
+		ui_arena_picker.update_extra_action_label("theme", "THEME: %s" % ArcadeThemes.display_name(theme_id).to_upper())
