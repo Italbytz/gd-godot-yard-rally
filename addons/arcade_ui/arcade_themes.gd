@@ -14,8 +14,8 @@ const YARD_IDS: Array[String] = [ID_CLASSIC, ID_KINGSTON, ID_SOUNDSYSTEM, ID_CYB
 
 const META := {
 	ID_CLASSIC: {
-		"de": "Dungeon",
-		"en": "Dungeon",
+		"de": "Standard",
+		"en": "Standard",
 		"accent": Color(1.0, 0.78, 0.2),
 	},
 	ID_KINGSTON: {
@@ -24,13 +24,13 @@ const META := {
 		"accent": Color(0.25, 0.85, 0.40),
 	},
 	ID_SOUNDSYSTEM: {
-		"de": "Kingston Yard",
-		"en": "Kingston Yard",
+		"de": "Kingston",
+		"en": "Kingston",
 		"accent": Color(1.0, 0.58, 0.14),
 	},
 	ID_CYBER: {
-		"de": "Shibuya Neon",
-		"en": "Shibuya Neon",
+		"de": "Shibuya",
+		"en": "Shibuya",
 		"accent": Color(0.0, 0.92, 1.0),
 	},
 }
