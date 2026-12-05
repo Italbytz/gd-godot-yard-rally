@@ -49,13 +49,13 @@ static func is_english() -> bool:
 	return not TranslationServer.get_locale().to_lower().begins_with("de")
 
 static func t(key: String) -> String:
+	var entry: Dictionary = STRINGS.get(key, {})
+	if not entry.is_empty():
+		return str(entry.get("en" if is_english() else "de", key))
 	var tr_res := TranslationServer.translate(key)
 	if tr_res != key and tr_res != "":
 		return tr_res
-	var entry: Dictionary = STRINGS.get(key, {})
-	if entry.is_empty():
-		return key
-	return str(entry.get("en" if is_english() else "de", key))
+	return key
 
 static func init_locale() -> String:
 	var cfg := ConfigFile.new()
