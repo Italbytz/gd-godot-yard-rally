@@ -10,6 +10,17 @@ signal control_cycled(slot_index: int)
 signal team_toggled(slot_index: int)
 signal name_clicked(slot_index: int)
 
+enum CtrlMode {
+	KB_WASD,
+	KB_ARROWS,
+	GAMEPAD_1,
+	GAMEPAD_2,
+	GAMEPAD_3,
+	GAMEPAD_4,
+	AI_BOT,
+	OFF,
+}
+
 var slot_index: int = 0
 var show_team_button: bool = false
 
@@ -95,6 +106,25 @@ func set_status(text: String, color: Color = Color(0.92, 0.95, 1.0)) -> void:
 func set_team_text(text: String) -> void:
 	if team_btn:
 		team_btn.text = text
+
+func set_controls_label(txt: String) -> void:
+	if ctrl_btn:
+		ctrl_btn.text = txt
+
+static func ctrl_mode_label(mode: int) -> String:
+	match mode:
+		CtrlMode.KB_WASD: return "HUMAN (WASD)"
+		CtrlMode.KB_ARROWS: return "HUMAN (PFEILE)"
+		CtrlMode.GAMEPAD_1: return "GAMEPAD 1"
+		CtrlMode.GAMEPAD_2: return "GAMEPAD 2"
+		CtrlMode.GAMEPAD_3: return "GAMEPAD 3"
+		CtrlMode.GAMEPAD_4: return "GAMEPAD 4"
+		CtrlMode.AI_BOT: return "AI BOT"
+		CtrlMode.OFF: return "OFF (INACTIVE)"
+	return "HUMAN"
+
+func set_ctrl_mode(mode: int) -> void:
+	set_controls_label(ctrl_mode_label(mode))
 
 func get_focus_controls() -> Array[Control]:
 	var out: Array[Control] = []
