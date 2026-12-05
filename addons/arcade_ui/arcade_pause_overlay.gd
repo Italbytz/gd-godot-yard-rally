@@ -125,6 +125,9 @@ func _build_ui() -> void:
 	_custom_box = VBoxContainer.new()
 	_custom_box.add_theme_constant_override("separation", 8)
 	vbox.add_child(_custom_box)
+	for b in _custom_btns:
+		if is_instance_valid(b) and b.get_parent() == null:
+			_custom_box.add_child(b)
 
 	_fs_btn = Button.new()
 	_fs_btn.text = ArcadeI18n.t("SET_FS_ON") if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else ArcadeI18n.t("SET_FS_OFF")

@@ -41,6 +41,7 @@ var selected_arena_idx: int = 0
 var selected_theme_idx: int = 0
 var _world_env: Environment
 var _sun_light: DirectionalLight3D
+var _pause_theme_btn: Button
 var arena_pool: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 var random_arena_order: bool = true
 var _arena_rng := RandomNumberGenerator.new()
@@ -326,6 +327,9 @@ func _setup_couch_ui() -> void:
 
 	# --- OVERLAYS ---
 	ui_pause_overlay = ArcadePauseOverlay.new()
+	_pause_theme_btn = ui_pause_overlay.add_custom_button("THEME: %s" % ArcadeThemes.display_name(ArcadeThemes.all_ids()[selected_theme_idx]).to_upper(), func() -> void:
+		_cycle_yard_theme()
+	)
 	ui_canvas.add_child(ui_pause_overlay)
 	ui_pause_overlay.resumed.connect(func(): get_tree().paused = false)
 	ui_pause_overlay.restarted.connect(func():
@@ -946,3 +950,5 @@ func _apply_yard_theme(theme_id: String) -> void:
 	ArcadeThemes.apply_to_environment(_world_env, _sun_light, theme_id)
 	if ui_arena_picker:
 		ui_arena_picker.update_extra_action_label("theme", "THEME: %s" % ArcadeThemes.display_name(theme_id).to_upper())
+	if _pause_theme_btn:
+		_pause_theme_btn.text = "THEME: %s" % ArcadeThemes.display_name(theme_id).to_upper()
