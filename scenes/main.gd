@@ -23,6 +23,8 @@ const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeMatchOverOverlay = preload("res://addons/arcade_ui/arcade_match_over_overlay.gd")
 const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
 const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
+const ArcadeTournament = preload("res://addons/arcade_ui/arcade_tournament.gd")
+const ArcadeSeriesOverlay = preload("res://addons/arcade_ui/arcade_series_overlay.gd")
 
 enum GamePhase {
 	LOBBY,
@@ -72,7 +74,9 @@ var ui_canvas: CanvasLayer
 var ui_shell: ArcadeMenuShell
 var ui_slot_cards: Array[ArcadePlayerCard] = []
 var ui_arena_picker: ArcadeArenaPicker
-var ui_mode_btn: Button
+var series_controls: Dictionary = {}
+var tournament: ArcadeTournament
+var ui_series_overlay: ArcadeSeriesOverlay
 var ui_time_trial_btn: Button
 var ui_laps_btn: Button
 var ui_diff_btn: Button
@@ -261,10 +265,7 @@ func _setup_couch_ui() -> void:
 	# --- MATCH PAGE ---
 	var match_box := ui_shell.match_box
 
-	ui_mode_btn = Button.new()
-	ui_mode_btn.custom_minimum_size = Vector2(420, 44)
-	ui_mode_btn.pressed.connect(_cycle_gp_mode)
-	match_box.add_child(ui_mode_btn)
+	series_controls = ArcadeTournament.build_match_controls(match_box, ArcadeTournament.Mode.FIXED_ROUNDS, 3, 2, 10, func(_m: int, _t: int): _update_menu_summary())
 
 	ui_time_trial_btn = Button.new()
 	ui_time_trial_btn.custom_minimum_size = Vector2(420, 44)
@@ -280,7 +281,7 @@ func _setup_couch_ui() -> void:
 	ui_diff_btn.custom_minimum_size = Vector2(420, 44)
 	ui_diff_btn.pressed.connect(_cycle_difficulty)
 	match_box.add_child(ui_diff_btn)
-	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_mode_btn, ui_time_trial_btn, ui_laps_btn, ui_diff_btn])
+	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [series_controls["mode_btn"], series_controls["target_btn"], ui_time_trial_btn, ui_laps_btn, ui_diff_btn])
 
 	# --- EXTRA PAGE (LEADERBOARD) ---
 	var extra_box := ui_shell.extra_box
@@ -334,6 +335,12 @@ func _setup_couch_ui() -> void:
 	ui_canvas.add_child(ui_match_over_overlay)
 	ui_match_over_overlay.rematch_pressed.connect(_start_series)
 	ui_match_over_overlay.lobby_pressed.connect(_enter_lobby)
+
+	tournament = ArcadeTournament.new()
+	ui_series_overlay = ArcadeSeriesOverlay.new()
+	ui_series_overlay.next_round_pressed.connect(_on_next_race_from_shop)
+	ui_series_overlay.lobby_pressed.connect(_enter_lobby)
+	ui_canvas.add_child(ui_series_overlay)
 
 	ui_name_modal = ArcadeNameModal.new()
 	ui_canvas.add_child(ui_name_modal)
@@ -440,9 +447,8 @@ func _update_arena_ui() -> void:
 	_update_menu_summary()
 
 func _update_match_ui() -> void:
-	if ui_mode_btn:
-		var mtext := "SINGLE RACE" if grand_prix_races == 1 else "GRAND PRIX (%d RACES)" % grand_prix_races
-		ui_mode_btn.text = "MODE: %s" % mtext
+	if series_controls.has("refresh"):
+		(series_controls["refresh"] as Callable).call()
 	if ui_time_trial_btn:
 		ui_time_trial_btn.text = "SPIELART: %s" % ("TIME TRIAL (GHOST)" if time_trial_mode else "RENNEN (KI)")
 	if ui_laps_btn:
@@ -606,6 +612,17 @@ func _spawn_ghost_vehicle() -> void:
 func _start_series() -> void:
 	current_gp_race = 1
 	series_points.clear()
+	var active_names: Array[String] = []
+	for t in _get_active_trucks():
+		active_names.append(t.player_name)
+	var t_mode: int = (series_controls["get_mode"] as Callable).call() if series_controls.has("get_mode") else ArcadeTournament.Mode.FIXED_ROUNDS
+	var t_target: int = (series_controls["get_target"] as Callable).call() if series_controls.has("get_target") else grand_prix_races
+	grand_prix_races = t_target
+	var pool_ids: Array[String] = []
+	for aid in arena_pool:
+		pool_ids.append(str(aid))
+	if tournament:
+		tournament.start(active_names, pool_ids, t_mode, t_target, random_arena_order)
 	for t in trucks:
 		series_points[t.truck_id] = 0
 		t.cash = 15000
@@ -662,7 +679,8 @@ func _start_race() -> void:
 	if ui_touch_overlay:
 		ui_touch_overlay.set_gameplay_active(true)
 	if hud:
-		hud.show_banner("RACE %d/%d — %s" % [current_gp_race, grand_prix_races, track.arena_name], 1.8, Color(1.0, 0.9, 0.25))
+		var prog := tournament.progress_label() if tournament else "RACE %d/%d" % [current_gp_race, grand_prix_races]
+		hud.show_banner("%s — %s" % [prog, track.arena_name], 1.8, Color(1.0, 0.9, 0.25))
 	if sound_manager:
 		sound_manager.play_music("race")
 
@@ -807,7 +825,23 @@ func _finish_current_race() -> void:
 	if sound_manager:
 		sound_manager.update_engine_and_skid(0.0, false, false)
 
-	if current_gp_race >= grand_prix_races:
+	var active := _get_active_trucks()
+	active.sort_custom(func(a: OffroadTruck, b: OffroadTruck) -> bool:
+		var ra: int = a.finish_rank if a.finish_rank > 0 else 999
+		var rb: int = b.finish_rank if b.finish_rank > 0 else 999
+		if ra != rb:
+			return ra < rb
+		return a.current_lap > b.current_lap
+	)
+	var ordered: Array[String] = []
+	for t in active:
+		ordered.append(t.player_name)
+	var series_done := current_gp_race >= grand_prix_races
+	if tournament:
+		var res := tournament.record_round_placements(ordered, [5, 3, 2, 1])
+		series_done = bool(res["is_series_over"])
+
+	if series_done:
 		_show_match_over()
 	else:
 		_open_speed_shop()
@@ -856,6 +890,8 @@ func _on_next_race_from_shop() -> void:
 		speed_shop.queue_free()
 		speed_shop = null
 	current_gp_race += 1
+	if tournament:
+		tournament.advance_round()
 	_load_arena(_next_arena_idx())
 	_start_race()
 
@@ -885,4 +921,7 @@ func _show_match_over() -> void:
 		lines.append("%d. %s — %d Pts ($%d)" % [idx_s + 1, t.player_name, series_points.get(t.truck_id, 0), t.cash])
 
 	if ui_match_over_overlay:
-		ui_match_over_overlay.open("🏆 %s WINS! 🏆" % winner.player_name, "\n".join(lines))
+		var standings: Array[Dictionary] = tournament.standings() if (tournament and tournament.mode != ArcadeTournament.Mode.SINGLE) else ([] as Array[Dictionary])
+		var champ := tournament.champion() if (tournament and tournament.champion() != "") else winner.player_name
+		var sub := tournament.progress_label() if tournament else "\n".join(lines)
+		ui_match_over_overlay.open("🏆 %s WINS! 🏆" % champ, sub, "▶ REMATCH", standings)

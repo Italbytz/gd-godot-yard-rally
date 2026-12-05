@@ -4,6 +4,7 @@ extends Control
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeI18n = preload("res://addons/arcade_ui/arcade_i18n.gd")
+const ArcadeSeriesOverlay = preload("res://addons/arcade_ui/arcade_series_overlay.gd")
 
 ## Einheitlicher Match-/Cup-Abschluss-Screen für Couch-Multiplayer-Spiele (Gamepad + Touch + Maus).
 
@@ -95,12 +96,18 @@ func set_arcade_accent(accent: Color) -> void:
 	if winner_label:
 		winner_label.add_theme_color_override("font_color", accent.lightened(0.1))
 
-func open(winner_text: String, score_text: String = "", rematch_text: String = "▶ REMATCH") -> void:
+func open(winner_text: String, score_text: String = "", rematch_text: String = "▶ REMATCH", standings: Array[Dictionary] = []) -> void:
 	if winner_label:
 		winner_label.text = winner_text
 	if score_label:
 		score_label.text = score_text
 		score_label.visible = score_text != ""
+	if custom_box:
+		if not standings.is_empty():
+			ArcadeSeriesOverlay.populate_standings(custom_box, standings, _accent_color)
+		else:
+			for ch in custom_box.get_children():
+				ch.queue_free()
 	if rematch_btn:
 		rematch_btn.text = rematch_text
 	visible = true
