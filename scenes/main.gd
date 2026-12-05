@@ -379,9 +379,9 @@ func _setup_couch_ui() -> void:
 func _sync_card_from_truck(card: ArcadePlayerCard, t: OffroadTruck) -> void:
 	match t.control_type:
 		OffroadTruck.ControlType.HUMAN_KB1:
-			card.ctrl_btn.text = "HUMAN (WASD + Space)"
+			card.ctrl_btn.text = "HUMAN (WASD + SPACE)"
 		OffroadTruck.ControlType.HUMAN_KB2:
-			card.ctrl_btn.text = "HUMAN (Arrows + Enter)"
+			card.ctrl_btn.text = "HUMAN (ARROWS + ENTER)"
 		OffroadTruck.ControlType.GAMEPAD_0, OffroadTruck.ControlType.GAMEPAD_1, OffroadTruck.ControlType.GAMEPAD_2, OffroadTruck.ControlType.GAMEPAD_3:
 			var pad := int(t.control_type) - int(OffroadTruck.ControlType.GAMEPAD_0) + 1
 			card.ctrl_btn.text = "GAMEPAD %d" % pad
