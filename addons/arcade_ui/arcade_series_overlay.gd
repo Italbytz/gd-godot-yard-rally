@@ -112,7 +112,8 @@ static func populate_standings(box: VBoxContainer, standings: Array[Dictionary],
 		row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_theme_font_size_override("font_size", 18)
 		var medal := "🥇 " if i == 0 else ("🥈 " if i == 1 else ("🥉 " if i == 2 else "   "))
-		row.text = "%s%d. %s — %d PKT" % [medal, i + 1, str(row_data.get("name", "")), int(row_data.get("score", 0))]
+		var detail := str(row_data.get("detail", ""))
+		row.text = "%s%d. %s — %d PKT%s" % [medal, i + 1, str(row_data.get("name", "")), int(row_data.get("score", 0)), ("  (%s)" % detail) if detail != "" else ""]
 		if i == 0:
 			row.add_theme_color_override("font_color", accent.lightened(0.15))
 		box.add_child(row)
