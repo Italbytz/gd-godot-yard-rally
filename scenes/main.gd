@@ -325,6 +325,30 @@ func _setup_couch_ui() -> void:
 	ArcadeNav.wire_row_focus([ui_leaderboard_btn, lb_reset], true)
 	ui_shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [ui_leaderboard_btn])
 
+	ui_shell.enable_help_page("HILFE")
+	var help_lbl := RichTextLabel.new()
+	help_lbl.bbcode_enabled = true
+	help_lbl.scroll_active = true
+	help_lbl.custom_minimum_size = Vector2(740, 320)
+	help_lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	help_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	help_lbl.text = "\n".join([
+		"[color=#66aaff][b]STEUERUNG:[/b][/color]",
+		"  • [b]Spieler 1:[/b] WASD (Lenken/Gas/Bremse) + Leertaste (Nitro)",
+		"  • [b]Spieler 2:[/b] Pfeiltasten + Enter / Shift (Nitro)",
+		"  • [b]Gamepad:[/b] Linker Stick / D-Pad + A / R2 (Gas) + B / X (Nitro)",
+		"",
+		"[color=#ffaa44][b]RENNEN & SPEED SHOP:[/b][/color]",
+		"  • Fahre alle Checkpoints der Reihe nach ab und sammle Geld ($) & Nitro-Kanister ein.",
+		"  • Zwischen den Grand-Prix-Rennen rüstest du im [b]Speed Shop[/b] Motor, Reifen, Top-Speed und Nitro auf.",
+		"",
+		"[color=#66ff66][b]UNTERGRÜNDE & STRECKEN:[/b][/color]",
+		"  • [b]Matsch & Wasser:[/b] Bremsen stark ab — weiche nach Möglichkeit aus!",
+		"  • [b]Ölflecken:[/b] Verringern kurzzeitig die Haftung.",
+		"  • [b]Sprungschanzen:[/b] Ermöglichen Abkürzungen und weite Sprünge.",
+	])
+	ui_shell.help_box.add_child(help_lbl)
+
 	# --- OVERLAYS ---
 	ui_pause_overlay = ArcadePauseOverlay.new()
 	_pause_theme_btn = ui_pause_overlay.add_custom_button("THEME: %s" % ArcadeThemes.display_name(ArcadeThemes.all_ids()[selected_theme_idx]).to_upper(), func() -> void:
