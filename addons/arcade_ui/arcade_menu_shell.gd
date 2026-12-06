@@ -13,7 +13,7 @@ const BRANDING_LOGO_PATH := "res://addons/arcade_ui/assets/branding/hshl_logo.pn
 ## Einheitliche Hauptmenü- & Untermenü-Shell im ClanBomber-Stil für Couch-Multiplayer-Spiele.
 ## Bietet MAIN + Untermenüs (PLAYERS, ARENA, MATCH, SETTINGS, EXTRA) mit Gamepad-Focus & Touch-Support.
 
-enum Page { MAIN, PLAYERS, ARENA, MATCH, SETTINGS, EXTRA }
+enum Page { MAIN, PLAYERS, ARENA, MATCH, SETTINGS, EXTRA, HELP }
 
 signal start_requested
 signal back_to_main
@@ -49,6 +49,7 @@ var _arena_btn: Button
 var _match_btn: Button
 var _settings_btn: Button
 var _extra_btn: Button
+var _help_btn: Button
 var _quit_btn: Button
 
 var players_box: Control
@@ -56,6 +57,7 @@ var arena_box: VBoxContainer
 var match_box: VBoxContainer
 var settings_box: VBoxContainer
 var extra_box: VBoxContainer
+var help_box: VBoxContainer
 
 var _master_slider: HSlider
 var _music_slider: HSlider
@@ -201,6 +203,11 @@ void fragment() {
 		show_page(Page.EXTRA)
 	, "leaderboard")
 	_extra_btn.visible = false
+	_help_btn = _add_main_btn("HILFE", func() -> void:
+		if audio: audio.play_sfx("confirm")
+		show_page(Page.HELP)
+	)
+	_help_btn.visible = false
 	_quit_btn = _add_main_btn(ArcadeI18n.t("MENU_QUIT"), func() -> void:
 		if audio: audio.play_sfx("confirm")
 		quit_requested.emit()
@@ -216,6 +223,7 @@ void fragment() {
 	match_box = _make_subpage(root_vbox, Page.MATCH, ArcadeI18n.t("MENU_MATCH"))
 	settings_box = _make_subpage(root_vbox, Page.SETTINGS, ArcadeI18n.t("MENU_SETTINGS"))
 	extra_box = _make_subpage(root_vbox, Page.EXTRA, ArcadeI18n.t("MENU_LEADERBOARD"))
+	help_box = _make_subpage(root_vbox, Page.HELP, "HILFE")
 
 	_footer_lbl = Label.new()
 	_footer_lbl.visible = show_input_hints
@@ -519,6 +527,14 @@ func enable_extra_page(button_label: String) -> void:
 	_extra_btn.visible = true
 	_refresh_main_focus()
 
+func enable_help_page(button_label: String = "HILFE") -> void:
+	_help_btn.text = button_label
+	_help_btn.visible = true
+	var hdr: Label = _subpage_headers.get(Page.HELP)
+	if hdr:
+		hdr.text = button_label
+	_refresh_main_focus()
+
 func set_summary(text: String) -> void:
 	if _summary_lbl:
 		_summary_lbl.text = text
@@ -593,6 +609,11 @@ func configure_profile(opts: Dictionary) -> void:
 			_extra_btn.visible = bool(opts["show_extra"])
 		if opts.has("extra_label"):
 			_extra_btn.text = str(opts["extra_label"])
+	if _help_btn:
+		if opts.has("show_help"):
+			_help_btn.visible = bool(opts["show_help"])
+		if opts.has("help_label"):
+			_help_btn.text = str(opts["help_label"])
 	_refresh_main_focus()
 
 func apply_theme_preset(preset: ArcadeTheme.Preset) -> void:
