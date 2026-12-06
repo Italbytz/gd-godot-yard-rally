@@ -22,10 +22,12 @@ signal music_volume_changed(linear: float)
 signal sfx_volume_changed(linear: float)
 signal touch_toggled
 signal locale_changed(locale: String)
+signal quit_requested
 
 var current_page: Page = Page.MAIN
 var auto_fullscreen: bool = true
 var auto_lobby_music: bool = true
+var auto_quit: bool = true
 var show_input_hints: bool = false
 var audio: ArcadeAudio
 var _focus_sfx_ready: bool = false
@@ -47,6 +49,7 @@ var _arena_btn: Button
 var _match_btn: Button
 var _settings_btn: Button
 var _extra_btn: Button
+var _quit_btn: Button
 
 var players_box: Control
 var arena_box: VBoxContainer
@@ -198,6 +201,13 @@ void fragment() {
 		show_page(Page.EXTRA)
 	, "leaderboard")
 	_extra_btn.visible = false
+	_quit_btn = _add_main_btn(ArcadeI18n.t("MENU_QUIT"), func() -> void:
+		if audio: audio.play_sfx("confirm")
+		quit_requested.emit()
+		if auto_quit and is_inside_tree():
+			get_tree().quit()
+	, "quit")
+	_quit_btn.visible = not OS.has_feature("web")
 	_refresh_main_focus()
 
 	# --- SUBPAGES ---
@@ -334,6 +344,7 @@ func refresh_i18n() -> void:
 	if _match_btn: _match_btn.text = ArcadeI18n.t("MENU_MATCH")
 	if _settings_btn: _settings_btn.text = ArcadeI18n.t("MENU_SETTINGS")
 	if _extra_btn: _extra_btn.text = ArcadeI18n.t("MENU_LEADERBOARD")
+	if _quit_btn: _quit_btn.text = ArcadeI18n.t("MENU_QUIT")
 	var hdr_keys := {
 		Page.PLAYERS: "MENU_PLAYERS",
 		Page.ARENA: "MENU_ARENA",

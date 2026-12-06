@@ -11,6 +11,7 @@ const STRINGS := {
 	"MENU_MATCH": {"de": "MATCH & REGELN", "en": "MATCH & RULES"},
 	"MENU_SETTINGS": {"de": "EINSTELLUNGEN", "en": "SETTINGS"},
 	"MENU_LEADERBOARD": {"de": "BESTENLISTE", "en": "LEADERBOARD"},
+	"MENU_QUIT": {"de": "BEENDEN", "en": "QUIT"},
 	"MENU_BACK": {"de": "ZURÜCK", "en": "BACK"},
 	"SET_MASTER": {"de": "MASTER", "en": "MASTER"},
 	"SET_MUSIC": {"de": "MUSIK", "en": "MUSIC"},
