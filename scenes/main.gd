@@ -540,7 +540,10 @@ func _refresh_leaderboard_text() -> void:
 			lb_scroll.add_child(lb_box)
 		if ui_leaderboard_label:
 			ui_leaderboard_label.visible = false
-		couch_lb.populate_view(lb_box, "wins", {"wins": "SIEGE", "points": "PUNKTE", "races": "RENNEN"}, rankings_eternal, -1, "points")
+		if rankings_eternal:
+			couch_lb.populate_view(lb_box, "damped_win_rate", {"win_rate": "SIEG-%", "wins": "SIEGE", "points": "PUNKTE", "races": "RENNEN"}, true, -1, "wins")
+		else:
+			couch_lb.populate_view(lb_box, "points_per_race", {"points_per_race": "PKT/RENNEN", "points": "PUNKTE", "races": "RENNEN"}, false, -1, "points", {"min_wins": 1})
 
 func _enter_lobby() -> void:
 	current_phase = GamePhase.LOBBY
