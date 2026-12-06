@@ -80,7 +80,43 @@ func reset_all() -> Error:
 	return OK
 
 
-func get_entries(metric: String, cumulative: bool, limit: int = -1, tie_breaker: String = "") -> Array[Dictionary]:
+static func _stat_value(stats: Dictionary, key: String) -> float:
+	if stats.has(key):
+		return float(stats[key])
+	match key:
+		"win_rate":
+			var m := float(stats.get("matches", 0))
+			return float(stats.get("wins", 0)) / m if m > 0.0 else 0.0
+		"damped_win_rate":
+			var m := float(stats.get("matches", 0))
+			return (float(stats.get("wins", 0)) + 1.0) / (m + 2.0)
+		"kill_rate":
+			var denom := maxf(1.0, float(stats.get("rounds", 1))) * maxf(1.0, float(stats.get("opponents", 1)))
+			return float(stats.get("kills", 0)) / denom
+		"ko_rate":
+			var denom := maxf(1.0, float(stats.get("rounds", 1))) * maxf(1.0, float(stats.get("opponents", 1)))
+			return float(stats.get("knockouts", 0)) / denom
+		"points_per_round":
+			return float(stats.get("points", 0)) / maxf(1.0, float(stats.get("rounds", 1)))
+		"points_per_race":
+			return float(stats.get("points", 0)) / maxf(1.0, float(stats.get("races", 1)))
+		"goal_diff":
+			return float(stats.get("team_goals", 0)) - float(stats.get("opp_goals", 0))
+	return 0.0
+
+
+static func _format_stat(key: String, stats: Dictionary) -> String:
+	var val := _stat_value(stats, key)
+	if key == "win_rate":
+		return "%d %%" % roundi(val * 100.0)
+	if key in ["kill_rate", "ko_rate", "points_per_round", "points_per_race"]:
+		return "%.2f" % val
+	if val == floor(val):
+		return str(int(val))
+	return str(val)
+
+
+func get_entries(metric: String, cumulative: bool, limit: int = -1, tie_breaker: String = "", options: Dictionary = {}) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	if cumulative:
 		var profiles := {}
@@ -97,15 +133,27 @@ func get_entries(metric: String, cumulative: bool, limit: int = -1, tie_breaker:
 			entries.append(profile)
 	else:
 		entries = results.duplicate(true)
+	var min_wins := int(options.get("min_wins", 0))
+	var min_matches := int(options.get("min_matches", 0))
+	if min_wins > 0 or min_matches > 0:
+		var filtered: Array[Dictionary] = []
+		for entry in entries:
+			var st: Dictionary = entry["stats"]
+			if min_wins > 0 and int(st.get("wins", 0)) < min_wins:
+				continue
+			if min_matches > 0 and int(st.get("matches", 0)) < min_matches:
+				continue
+			filtered.append(entry)
+		entries = filtered
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var left: float = a["stats"].get(metric, 0)
-		var right: float = b["stats"].get(metric, 0)
-		if left != right:
+		var left: float = _stat_value(a["stats"], metric)
+		var right: float = _stat_value(b["stats"], metric)
+		if not is_equal_approx(left, right):
 			return left > right
 		if not tie_breaker.is_empty():
-			var left_tie: float = a["stats"].get(tie_breaker, 0)
-			var right_tie: float = b["stats"].get(tie_breaker, 0)
-			if left_tie != right_tie:
+			var left_tie: float = _stat_value(a["stats"], tie_breaker)
+			var right_tie: float = _stat_value(b["stats"], tie_breaker)
+			if not is_equal_approx(left_tie, right_tie):
 				return left_tie > right_tie
 		return str(a["name"]).to_lower() < str(b["name"]).to_lower()
 	)
@@ -114,11 +162,11 @@ func get_entries(metric: String, cumulative: bool, limit: int = -1, tie_breaker:
 	return entries
 
 
-func populate_view(container: VBoxContainer, metric: String, columns: Dictionary, cumulative: bool, limit: int = 10, tie_breaker: String = "") -> void:
+func populate_view(container: VBoxContainer, metric: String, columns: Dictionary, cumulative: bool, limit: int = 10, tie_breaker: String = "", options: Dictionary = {}) -> void:
 	for child in container.get_children():
 		container.remove_child(child)
 		child.queue_free()
-	var entries := get_entries(metric, cumulative, limit, tie_breaker)
+	var entries := get_entries(metric, cumulative, limit, tie_breaker, options)
 	if entries.is_empty():
 		var empty := Label.new()
 		empty.text = "Noch keine Einträge."
@@ -134,8 +182,7 @@ func populate_view(container: VBoxContainer, metric: String, columns: Dictionary
 		var entry: Dictionary = entries[i]
 		var values: Array[String] = [str(i + 1), str(entry["name"])]
 		for key in columns:
-			var value: Variant = entry["stats"].get(key, 0)
-			values.append(str(int(value)) if value is float and value == floor(value) else str(value))
+			values.append(_format_stat(str(key), entry["stats"]))
 		if cumulative:
 			values.append(str(entry["stats"]["matches"]))
 		container.add_child(_make_row(values, false))
