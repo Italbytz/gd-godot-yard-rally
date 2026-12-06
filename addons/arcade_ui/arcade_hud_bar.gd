@@ -7,8 +7,11 @@ var _hbox: HBoxContainer
 var _slots: Array[Dictionary] = []
 var _center_panel: PanelContainer
 var _center_lbl: Label
+var _center_sub_lbl: Label
 var _center_style: StyleBoxFlat
 var _accent_color: Color = Color(1.0, 0.78, 0.2)
+var _compact: bool = false
+var _center_subtitle: String = ""
 
 func _init() -> void:
 	name = "ArcadeHudBar"
@@ -43,6 +46,7 @@ func _clear_children() -> void:
 	_slots.clear()
 	_center_panel = null
 	_center_lbl = null
+	_center_sub_lbl = null
 	for ch in _hbox.get_children():
 		ch.queue_free()
 
@@ -50,31 +54,46 @@ func _add_center_badge() -> void:
 	_center_panel = PanelContainer.new()
 	_center_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.14, 0.90)
-	sb.border_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.85)
+	sb.bg_color = Color(0.06, 0.08, 0.14, 0.68 if _compact else 0.90)
+	sb.border_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.72 if _compact else 0.85)
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.set_corner_radius_all(8 if _compact else 10)
+	sb.content_margin_left = 12 if _compact else 16
+	sb.content_margin_right = 12 if _compact else 16
+	sb.content_margin_top = 3 if _compact else 6
+	sb.content_margin_bottom = 3 if _compact else 6
 	_center_panel.add_theme_stylebox_override("panel", sb)
 	_center_style = sb
 	_hbox.add_child(_center_panel)
+
+	var center_vbox := VBoxContainer.new()
+	center_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	center_vbox.add_theme_constant_override("separation", 0)
+	center_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center_panel.add_child(center_vbox)
 
 	_center_lbl = Label.new()
 	_center_lbl.text = "00:00"
 	_center_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_center_lbl.custom_minimum_size = Vector2(96, 0)
-	_center_lbl.add_theme_font_size_override("font_size", 22)
+	_center_lbl.custom_minimum_size = Vector2(76 if _compact else 96, 0)
+	_center_lbl.add_theme_font_size_override("font_size", 16 if _compact else 22)
 	_center_lbl.add_theme_color_override("font_color", _accent_color.lightened(0.12))
-	_center_panel.add_child(_center_lbl)
+	center_vbox.add_child(_center_lbl)
+
+	_center_sub_lbl = Label.new()
+	_center_sub_lbl.text = _center_subtitle
+	_center_sub_lbl.visible = not _center_subtitle.is_empty()
+	_center_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center_sub_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_center_sub_lbl.add_theme_font_size_override("font_size", 10 if _compact else 11)
+	_center_sub_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96, 0.82))
+	center_vbox.add_child(_center_sub_lbl)
 
 func set_arcade_accent(accent: Color) -> void:
 	_accent_color = accent
 	if _center_style:
-		_center_style.border_color = Color(accent.r, accent.g, accent.b, 0.85)
+		_center_style.border_color = Color(accent.r, accent.g, accent.b, 0.72 if _compact else 0.85)
 	if _center_lbl:
 		_center_lbl.add_theme_color_override("font_color", accent.lightened(0.12))
 
@@ -83,19 +102,20 @@ func _add_slot_panel(p_name: String, color: Color) -> void:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.10, 0.17, 0.88)
-	sb.border_color = color
+	sb.bg_color = Color(0.07, 0.10, 0.17, 0.68 if _compact else 0.88)
+	sb.border_color = Color(color.r, color.g, color.b, 0.78 if _compact else color.a)
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.set_corner_radius_all(8 if _compact else 10)
+	sb.content_margin_left = 10 if _compact else 12
+	sb.content_margin_right = 10 if _compact else 12
+	sb.content_margin_top = 3 if _compact else 6
+	sb.content_margin_bottom = 3 if _compact else 6
 	panel.add_theme_stylebox_override("panel", sb)
 	_hbox.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 2 if _compact else 4)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(vbox)
 
@@ -106,14 +126,14 @@ func _add_slot_panel(p_name: String, color: Color) -> void:
 	var name_lbl := Label.new()
 	name_lbl.text = p_name
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_font_size_override("font_size", 13 if _compact else 15)
 	name_lbl.add_theme_color_override("font_color", color.lightened(0.25))
 	top.add_child(name_lbl)
 
 	var score_lbl := Label.new()
 	score_lbl.text = "0"
 	score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	score_lbl.add_theme_font_size_override("font_size", 20)
+	score_lbl.add_theme_font_size_override("font_size", 16 if _compact else 20)
 	score_lbl.add_theme_color_override("font_color", Color.WHITE)
 	top.add_child(score_lbl)
 
@@ -131,7 +151,7 @@ func _add_slot_panel(p_name: String, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	vbox.add_child(bar)
 
-	_slots.append({"name": name_lbl, "score": score_lbl, "bar": bar, "last_score": 0})
+	_slots.append({"name": name_lbl, "score": score_lbl, "bar": bar, "style": sb, "base_color": color, "last_score": 0})
 
 func set_score(slot_idx: int, score: int) -> void:
 	if slot_idx < 0 or slot_idx >= _slots.size():
@@ -150,8 +170,57 @@ func set_meter(slot_idx: int, ratio: float, show: bool = true) -> void:
 	if slot_idx < 0 or slot_idx >= _slots.size():
 		return
 	var bar: ProgressBar = _slots[slot_idx]["bar"]
-	bar.visible = show
+	bar.visible = show and not _compact
 	bar.value = clampf(ratio, 0.0, 1.0)
+
+func set_compact(enabled: bool) -> void:
+	_compact = enabled
+	_apply_compact_layout()
+
+func set_center_subtitle(text: String) -> void:
+	_center_subtitle = text
+	if _center_sub_lbl:
+		_center_sub_lbl.text = text
+		_center_sub_lbl.visible = not text.is_empty()
+
+func _apply_compact_layout() -> void:
+	offset_left = 14 if _compact else 18
+	offset_right = -14 if _compact else -18
+	offset_top = 6 if _compact else 12
+	offset_bottom = 46 if _compact else 86
+	if _hbox:
+		_hbox.add_theme_constant_override("separation", 8 if _compact else 12)
+	if _center_style:
+		_center_style.bg_color = Color(0.06, 0.08, 0.14, 0.68 if _compact else 0.90)
+		_center_style.border_color = Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.72 if _compact else 0.85)
+		_center_style.set_corner_radius_all(8 if _compact else 10)
+		_center_style.content_margin_left = 12 if _compact else 16
+		_center_style.content_margin_right = 12 if _compact else 16
+		_center_style.content_margin_top = 3 if _compact else 6
+		_center_style.content_margin_bottom = 3 if _compact else 6
+	if _center_lbl:
+		_center_lbl.custom_minimum_size = Vector2(76 if _compact else 96, 0)
+		_center_lbl.add_theme_font_size_override("font_size", 16 if _compact else 22)
+	if _center_sub_lbl:
+		_center_sub_lbl.add_theme_font_size_override("font_size", 10 if _compact else 11)
+	for s in _slots:
+		var sb: StyleBoxFlat = s.get("style")
+		var c: Color = s.get("base_color", Color.WHITE)
+		if sb:
+			sb.bg_color = Color(0.07, 0.10, 0.17, 0.68 if _compact else 0.88)
+			sb.border_color = Color(c.r, c.g, c.b, 0.78 if _compact else c.a)
+			sb.set_corner_radius_all(8 if _compact else 10)
+			sb.content_margin_left = 10 if _compact else 12
+			sb.content_margin_right = 10 if _compact else 12
+			sb.content_margin_top = 3 if _compact else 6
+			sb.content_margin_bottom = 3 if _compact else 6
+		var name_lbl: Label = s["name"]
+		name_lbl.add_theme_font_size_override("font_size", 13 if _compact else 15)
+		var score_lbl: Label = s["score"]
+		score_lbl.add_theme_font_size_override("font_size", 16 if _compact else 20)
+		if _compact:
+			var bar: ProgressBar = s["bar"]
+			bar.visible = false
 
 func set_timer(seconds: float) -> void:
 	var total := maxi(0, int(ceilf(seconds)))
