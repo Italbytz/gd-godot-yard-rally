@@ -206,7 +206,7 @@ void fragment() {
 	_help_btn = _add_main_btn("HILFE", func() -> void:
 		if audio: audio.play_sfx("confirm")
 		show_page(Page.HELP)
-	)
+	, "help")
 	_help_btn.visible = false
 	_quit_btn = _add_main_btn(ArcadeI18n.t("MENU_QUIT"), func() -> void:
 		if audio: audio.play_sfx("confirm")
