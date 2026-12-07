@@ -137,6 +137,14 @@ func _add_slot_panel(p_name: String, color: Color) -> void:
 	score_lbl.add_theme_color_override("font_color", Color.WHITE)
 	top.add_child(score_lbl)
 
+	var status_lbl := Label.new()
+	status_lbl.text = ""
+	status_lbl.visible = false
+	status_lbl.clip_text = true
+	status_lbl.add_theme_font_size_override("font_size", 10 if _compact else 11)
+	status_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98, 0.92))
+	vbox.add_child(status_lbl)
+
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 1.0
@@ -151,7 +159,7 @@ func _add_slot_panel(p_name: String, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	vbox.add_child(bar)
 
-	_slots.append({"name": name_lbl, "score": score_lbl, "bar": bar, "style": sb, "base_color": color, "last_score": 0})
+	_slots.append({"name": name_lbl, "score": score_lbl, "status": status_lbl, "bar": bar, "style": sb, "base_color": color, "last_score": 0})
 
 func set_score(slot_idx: int, score: int) -> void:
 	if slot_idx < 0 or slot_idx >= _slots.size():
@@ -173,6 +181,21 @@ func set_meter(slot_idx: int, ratio: float, show: bool = true) -> void:
 	bar.visible = show and not _compact
 	bar.value = clampf(ratio, 0.0, 1.0)
 
+func set_status(slot_idx: int, text: String, color: Color = Color(0.84, 0.90, 0.98, 0.92)) -> void:
+	if slot_idx < 0 or slot_idx >= _slots.size():
+		return
+	var status_lbl: Label = _slots[slot_idx]["status"]
+	status_lbl.text = text
+	status_lbl.visible = not text.is_empty()
+	status_lbl.add_theme_color_override("font_color", color)
+	if _compact:
+		var has_any := false
+		for s in _slots:
+			if (s["status"] as Label).visible:
+				has_any = true
+				break
+		offset_bottom = 52 if has_any else 46
+
 func set_compact(enabled: bool) -> void:
 	_compact = enabled
 	_apply_compact_layout()
@@ -187,7 +210,12 @@ func _apply_compact_layout() -> void:
 	offset_left = 14 if _compact else 18
 	offset_right = -14 if _compact else -18
 	offset_top = 6 if _compact else 12
-	offset_bottom = 46 if _compact else 86
+	var has_status := false
+	for s in _slots:
+		if (s["status"] as Label).visible:
+			has_status = true
+			break
+	offset_bottom = (52 if has_status else 46) if _compact else 86
 	if _hbox:
 		_hbox.add_theme_constant_override("separation", 8 if _compact else 12)
 	if _center_style:
@@ -218,6 +246,8 @@ func _apply_compact_layout() -> void:
 		name_lbl.add_theme_font_size_override("font_size", 13 if _compact else 15)
 		var score_lbl: Label = s["score"]
 		score_lbl.add_theme_font_size_override("font_size", 16 if _compact else 20)
+		var status_lbl: Label = s["status"]
+		status_lbl.add_theme_font_size_override("font_size", 10 if _compact else 11)
 		if _compact:
 			var bar: ProgressBar = s["bar"]
 			bar.visible = false
