@@ -162,6 +162,14 @@ func set_arcade_accent(accent: Color) -> void:
 	if _title_lbl:
 		_title_lbl.add_theme_color_override("font_color", accent.lightened(0.1))
 
+## Custom-Buttons, die vor _ready() angelegt wurden und nie eingehängt wurden
+## (z. B. wenn das Overlay nie in den Baum kam), mit dem Overlay freigeben.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for b in _custom_btns:
+			if is_instance_valid(b) and b.get_parent() == null:
+				b.free()
+
 func add_custom_button(label_text: String, cb: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text

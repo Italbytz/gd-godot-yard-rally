@@ -28,6 +28,7 @@ var current_page: Page = Page.MAIN
 var auto_fullscreen: bool = true
 var auto_lobby_music: bool = true
 var auto_quit: bool = true
+var _owns_close_request: bool = false
 var show_input_hints: bool = false
 var audio: ArcadeAudio
 var _focus_sfx_ready: bool = false
@@ -83,6 +84,14 @@ func _init(game_title: String = "COUCH GAME", subtitle_text: String = "") -> voi
 	theme = ArcadeTheme.build()
 	_build_shell(game_title, subtitle_text)
 
+func _enter_tree() -> void:
+	# Fenster-Schließen ebenfalls über den sauberen Quit-Pfad leiten (Audio zuerst stoppen)
+	if auto_quit and not _owns_close_request:
+		var tree := get_tree()
+		tree.set_meta(&"arcade_close_owners", int(tree.get_meta(&"arcade_close_owners", 0)) + 1)
+		tree.auto_accept_quit = false
+		_owns_close_request = true
+
 func _ready() -> void:
 	audio = ArcadeAudio.new()
 	add_child(audio)
@@ -102,6 +111,19 @@ func _ready() -> void:
 			_fs_btn.text = "Vollbild: AN" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "Vollbild: AUS"
 	resized.connect(_update_responsive_layout)
 	call_deferred("_update_responsive_layout")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _owns_close_request and is_inside_tree():
+		ArcadeDefaults.quit_cleanly(get_tree())
+
+func _exit_tree() -> void:
+	if _owns_close_request and get_tree():
+		var tree := get_tree()
+		var owners := int(tree.get_meta(&"arcade_close_owners", 1)) - 1
+		tree.set_meta(&"arcade_close_owners", maxi(owners, 0))
+		if owners <= 0:
+			tree.auto_accept_quit = true
+		_owns_close_request = false
 
 func _enable_focus_sfx() -> void:
 	_focus_sfx_ready = true
@@ -212,7 +234,7 @@ void fragment() {
 		if audio: audio.play_sfx("confirm")
 		quit_requested.emit()
 		if auto_quit and is_inside_tree():
-			get_tree().quit()
+			ArcadeDefaults.quit_cleanly(get_tree())
 	, "quit")
 	_quit_btn.visible = not OS.has_feature("web")
 	_refresh_main_focus()

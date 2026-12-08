@@ -61,3 +61,31 @@ static func apply_fullscreen() -> void:
 		return
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+## Stoppt alle AudioStreamPlayer(2D/3D) unterhalb von root.
+static func stop_all_audio(root: Node) -> int:
+	if root == null:
+		return 0
+	var n := 0
+	for cls in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for p in root.find_children("*", cls, true, false):
+			if p.playing:
+				n += 1
+			p.stop()
+	return n
+
+
+## Sauberes Beenden: stoppt zuerst alle Audio-Player und wartet kurz, bis der
+## Audio-Thread die Playbacks freigegeben hat. Verhindert die Warnungen
+## "ObjectDB instances were leaked at exit" / "resources still in use at exit",
+## die sonst beim Beenden mit laufender Musik entstehen.
+static func quit_cleanly(tree: SceneTree, exit_code: int = 0) -> void:
+	if tree == null or tree.has_meta(&"arcade_quitting"):
+		return
+	tree.set_meta(&"arcade_quitting", true)
+	stop_all_audio(tree.root)
+	await tree.create_timer(0.12, true, false, true).timeout
+	await tree.process_frame
+	await tree.process_frame
+	tree.quit(exit_code)
