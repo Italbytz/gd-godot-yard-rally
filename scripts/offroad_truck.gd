@@ -86,6 +86,11 @@ var smoke_particles: GPUParticles3D
 var nitro_particles: GPUParticles3D
 var splash_particles: GPUParticles3D
 
+const BOOST_TRAIL_SHADER := preload("res://assets/shaders/boost_trail.gdshader")
+var _trail_inst: MeshInstance3D
+var _trail_mesh: ImmediateMesh
+var _trail_points: Array[Dictionary] = []
+
 # AI Navigation
 var ai_waypoints: Array[Vector3] = []
 var ai_waypoint_index: int = 0
@@ -164,6 +169,15 @@ func _setup_visuals() -> void:
 	nitro_particles.emitting = false
 	visual_pivot.add_child(nitro_particles)
 
+	_trail_mesh = ImmediateMesh.new()
+	_trail_inst = MeshInstance3D.new()
+	_trail_inst.mesh = _trail_mesh
+	_trail_inst.top_level = true
+	var tmat := ShaderMaterial.new()
+	tmat.shader = BOOST_TRAIL_SHADER
+	_trail_inst.material_override = tmat
+	add_child(_trail_inst)
+
 	splash_particles = _create_particles(Color(0.65, 0.88, 1.0, 0.85), 0.42, 26)
 	splash_particles.position = Vector3(0.0, 0.18, -0.4)
 	var splash_mat := splash_particles.process_material as ParticleProcessMaterial
@@ -173,6 +187,36 @@ func _setup_visuals() -> void:
 	splash_mat.initial_velocity_max = 5.5
 	splash_mat.gravity = Vector3(0.0, -9.8, 0.0)
 	visual_pivot.add_child(splash_particles)
+
+func _update_nitro_trail(_delta: float) -> void:
+	if not _trail_mesh or not is_inside_tree():
+		return
+	if nitro_active:
+		var fwd := Vector3(sin(heading_angle), 0.0, cos(heading_angle))
+		var right := Vector3(cos(heading_angle), 0.0, -sin(heading_angle))
+		var rear := global_position - fwd * 0.95 + Vector3(0.0, 0.28 + z_height, 0.0)
+		if _trail_points.is_empty() or rear.distance_to(_trail_points[-1]["pos"]) > 0.18:
+			_trail_points.append({"pos": rear, "right": right})
+			if _trail_points.size() > 18:
+				_trail_points.pop_front()
+	elif not _trail_points.is_empty():
+		_trail_points.pop_front()
+
+	_trail_mesh.clear_surfaces()
+	if _trail_points.size() < 2:
+		return
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var n := _trail_points.size()
+	for i in range(n):
+		var u := float(i) / float(n - 1)
+		var pt: Vector3 = _trail_points[i]["pos"]
+		var rvec: Vector3 = _trail_points[i]["right"] * (0.14 + 0.24 * u)
+		_trail_mesh.surface_set_uv(Vector2(u, 0.0))
+		_trail_mesh.surface_add_vertex(pt - rvec)
+		_trail_mesh.surface_set_uv(Vector2(u, 1.0))
+		_trail_mesh.surface_add_vertex(pt + rvec)
+	_trail_mesh.surface_end()
+
 
 func _create_particles(col: Color, pscale: float, amount: int) -> GPUParticles3D:
 	var p = GPUParticles3D.new()
@@ -269,6 +313,7 @@ func _physics_process(delta: float) -> void:
 		nitro_timer -= delta
 		if nitro_timer <= 0.0:
 			nitro_active = false
+	_update_nitro_trail(delta)
 
 	# Z-Elevation Sprungphysik (Y in 3D)
 	if z_height > 0.0 or z_velocity > 0.0:

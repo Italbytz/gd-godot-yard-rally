@@ -10,6 +10,7 @@ const OffroadSpeedShop = preload("res://scripts/speed_shop.gd")
 const OffroadSoundManager = preload("res://scripts/sound_manager.gd")
 const GhostManager = preload("res://scripts/ghost_manager.gd")
 const SplineTrackBuilder = preload("res://scripts/spline_track_builder.gd")
+const BUMP_SHOCKWAVE_SHADER := preload("res://assets/shaders/boost_shockwave.gdshader")
 
 const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeArenaPicker = preload("res://addons/arcade_ui/arcade_arena_picker.gd")
@@ -95,7 +96,13 @@ var couch_lb: ArcadeRankings
 var rankings_eternal := false
 
 func _ready() -> void:
-	add_child(ArcadeLogoIntro.new())
+	var has_qa_shot := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			has_qa_shot = true
+			break
+	if not has_qa_shot:
+		add_child(ArcadeLogoIntro.new())
 	TrackDefinition.reload_custom_tracks()
 	_setup_environment()
 	sound_manager = OffroadSoundManager.new()
@@ -111,6 +118,35 @@ func _ready() -> void:
 	_load_arena(selected_arena_idx)
 	_setup_couch_ui()
 	_enter_lobby()
+	_handle_qa_cli_args()
+
+
+func _handle_qa_cli_args() -> void:
+	var shot_path := ""
+	var track_idx := -1
+	var wait_sec := 1.2
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			shot_path = arg.substr(7)
+		elif arg.begins_with("--track="):
+			track_idx = int(arg.substr(8))
+		elif arg.begins_with("--wait="):
+			wait_sec = maxf(0.1, float(arg.substr(7)))
+	if shot_path.is_empty():
+		return
+	if track_idx >= 0:
+		selected_arena_idx = posmod(track_idx, TrackDefinition.get_arena_count())
+		arena_pool = [selected_arena_idx]
+	if trucks.size() > 0:
+		trucks[0].is_ai = true
+	_on_start_requested()
+	await get_tree().create_timer(wait_sec).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null:
+		var err := img.save_png(shot_path)
+		print("[QA] Saved screenshot to %s (err=%d)" % [shot_path, err])
+	get_tree().quit(0)
 
 func _setup_environment() -> void:
 	var env_node = WorldEnvironment.new()
@@ -793,10 +829,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ui_pause_overlay:
 			ui_pause_overlay.open()
 
-func _on_truck_bump(force: float, _pos: Vector3) -> void:
+func _on_truck_bump(force: float, pos: Vector3) -> void:
 	_cam_trauma = minf(1.0, _cam_trauma + clampf(force / 35.0, 0.1, 0.45))
 	if sound_manager:
 		sound_manager.play_impact(force)
+	if force > 8.0 and is_inside_tree():
+		_spawn_bump_shockwave(pos)
+
+
+func _spawn_bump_shockwave(pos: Vector3) -> void:
+	var wave := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(3.6, 3.6)
+	wave.mesh = plane
+	wave.position = Vector3(pos.x, pos.y + 0.12, pos.z)
+	var mat := ShaderMaterial.new()
+	mat.shader = BUMP_SHOCKWAVE_SHADER
+	mat.set_shader_parameter("u_progress", 0.0)
+	wave.material_override = mat
+	add_child(wave)
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("u_progress", v)
+	, 0.0, 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(wave.queue_free)
 
 func _on_truck_lap_completed(truck: OffroadTruck, lap: int) -> void:
 	if not truck.is_ai and truck == _get_primary_human_truck():
