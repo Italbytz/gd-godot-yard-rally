@@ -22,11 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 AUDIO_DIR = ROOT / "audio"
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-_PKG_ROOT = ROOT.parents[4] / "packages" / "godot" / "godot-asset-pipeline"
+_PKG_ROOT = ROOT.parents[4] / "packages" / "python" / "pypi-agentic-asset-pipeline"
 if _PKG_ROOT.is_dir() and str(_PKG_ROOT) not in sys.path:
     sys.path.insert(0, str(_PKG_ROOT))
 
-from godot_asset_pipeline import save_dsp_ogg
+from agentic_asset_pipeline import save_dsp_ogg
 
 
 def generate_sfx() -> None:
