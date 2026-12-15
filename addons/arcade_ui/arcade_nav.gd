@@ -3,38 +3,52 @@ extends RefCounted
 
 ## Einheitliche Eingabe-Helfer für Gamepad- und Tastatur-Menüführung in Couch-Multiplayer-Spielen.
 
+static func primary_joypad_device() -> int:
+	var pads: Array[int] = Input.get_connected_joypads()
+	if pads.is_empty():
+		return -1
+	return 0 if 0 in pads else pads[0]
+
+static func is_primary_joypad_event(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return true
+	var primary := primary_joypad_device()
+	if primary < 0:
+		return true
+	return event.device == primary
+
 static func is_confirm(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		return event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.pressed and is_primary_joypad_event(event):
 		return event.button_index == JOY_BUTTON_A
 	return false
 
 static func is_back(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		return event.keycode == KEY_ESCAPE
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.pressed and is_primary_joypad_event(event):
 		return event.button_index == JOY_BUTTON_B
 	return false
 
 static func is_start(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		return event.keycode == KEY_ESCAPE
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.pressed and is_primary_joypad_event(event):
 		return event.button_index == JOY_BUTTON_START
 	return false
 
 static func is_nav_left(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		return event.keycode in [KEY_LEFT, KEY_A]
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.pressed and is_primary_joypad_event(event):
 		return event.button_index == JOY_BUTTON_DPAD_LEFT
 	return false
 
 static func is_nav_right(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		return event.keycode in [KEY_RIGHT, KEY_D]
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.pressed and is_primary_joypad_event(event):
 		return event.button_index == JOY_BUTTON_DPAD_RIGHT
 	return false
 

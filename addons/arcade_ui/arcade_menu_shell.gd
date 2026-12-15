@@ -684,6 +684,13 @@ func show_page(page: Page) -> void:
 		if is_instance_valid(target):
 			target.call_deferred("grab_focus")
 
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if not ArcadeNav.is_primary_joypad_event(event):
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return

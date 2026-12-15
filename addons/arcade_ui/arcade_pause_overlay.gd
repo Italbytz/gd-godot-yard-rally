@@ -229,6 +229,9 @@ func toggle() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if not ArcadeNav.is_primary_joypad_event(event):
+		get_viewport().set_input_as_handled()
+		return
 	if ArcadeNav.is_back(event) or ArcadeNav.is_start(event):
 		get_viewport().set_input_as_handled()
 		close()
